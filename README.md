@@ -1,5 +1,5 @@
 # ride-sharing-(CSE215)
- a peer-to-peer vehicle-pooling and ride-sharing app in Bangladesh that connects commuters heading in the same direction to share empty seats and split travel costs. Unlike traditional ride-hailing apps that dispatch professional drivers or fleets, JyGo matches everyday travelers on rickshaws, CNGs, bikes, cars, and microbuses with 0% commission on fares.
+ a peer-to-peer vehicle-pooling and ride-sharing system in Bangladesh that connects commuters heading in the same direction to share empty seats and split travel costs. Unlike traditional ride-hailing apps that dispatch professional drivers or fleets, JyGo matches everyday travelers on rickshaws, CNGs, bikes, cars, and microbuses with 0% commission on fares.
 
 How It Works
 
