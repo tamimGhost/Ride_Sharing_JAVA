@@ -46,9 +46,7 @@ public abstract class Vehicle implements FareCalculate {
     private void validateVehicleId(int vehicleId) {
 
         if (vehicleId <= 0) {
-            throw new IllegalArgumentException(
-                    "Vehicle ID must be a positive number."
-            );
+            throw new IllegalArgumentException("Vehicle ID must be a positive number.");
         }
     }
 
@@ -75,9 +73,7 @@ public abstract class Vehicle implements FareCalculate {
 
             if (!isValidChar) {
 
-                throw new IllegalArgumentException(
-                        "Brand can only contain English letters, numbers, spaces, hyphens, ampersands and periods."
-                );
+                throw new IllegalArgumentException("Brand can only contain English letters, numbers, spaces, hyphens, ampersands and periods.");
             }
         }
     }

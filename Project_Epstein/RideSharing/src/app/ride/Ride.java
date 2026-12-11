@@ -1,544 +1,118 @@
 package app.ride;
+
 import app.userTypes.Driver;
 import app.userTypes.Rider;
 import app.vehicleTypes.Vehicle;
+
 import java.util.ArrayList;
-import java.util.Comparator;
-
-
-// the centre of the package
-//
-
 
 public class Ride {
 
+
     public enum RideStatus {
-
-        SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED
-
-        // enum used to define constants
-
+        SCHEDULED,
+        IN_PROGRESS,
+        COMPLETED,
+        CANCELLED
     }
 
 
-
     private final int rideId;
-    private final Driver driver;    // assigned driver and vehicle
-    private final Vehicle vehicle;
-    private RideStatus status;
 
-    private final ArrayList<RoutePoint> routePoints;
-    private final ArrayList<RideSegment> segments;
+    private final Driver driver;
+    private final Vehicle vehicle;
+
+    private final String startLocation;
+    private final String destination;
+
+    private final double totalDistance;
+
+    // bookings for this ride in arraylist
     private final ArrayList<RideBooking> bookings;
 
+    // creator of first ride
+    private final Rider firstPassenger;
+
+    private RideStatus status;
 
 
-    public Ride(int rideId, Driver driver, Vehicle vehicle,
-                ArrayList<RoutePoint> routePoints,
-                int firstBookingId, Rider firstPassenger) {
 
-        this.rideId = validateRideId(rideId);
 
-        if (driver == null || vehicle == null || firstPassenger == null) {
+    public Ride(int rideId, Driver driver, Vehicle vehicle, String startLocation, String destination,
+                                                                            double totalDistance, int firstBookingId, Rider firstPassenger) {
 
-            throw new IllegalArgumentException("Driver, vehicle and first passenger cannot be null.");
+        if (rideId <= 0) {
+            throw new IllegalArgumentException("Ride ID must be positive.");
         }
 
-        if (driver.getId() == firstPassenger.getId()) {
+        if (driver == null) {
+            throw new IllegalArgumentException("Driver cannot be null.");
+        }
 
-            throw new IllegalArgumentException("Driver cannot be a passenger on their own ride.");
+        if (vehicle == null) {
+            throw new IllegalArgumentException("Vehicle cannot be null.");
+        }
+
+        if (firstPassenger == null) {
+            throw new IllegalArgumentException("First passenger cannot be null.");
+        }
+
+        if (driver.getId() == firstPassenger.getId()) { // driver!= passenger
+            throw new IllegalArgumentException("A driver cannot book their own ride.");
         }
 
         if (!vehicle.isAvailable()) {
-
-            throw new IllegalStateException("This vehicle is currently unavailable.");
+            throw new IllegalStateException("Vehicle is not available.");
         }
 
-        validateRoutePoints(routePoints);
-
+        this.rideId = rideId;
         this.driver = driver;
         this.vehicle = vehicle;
 
-        // Create our own copy of the route points
-        this.routePoints = new ArrayList<>(routePoints);
+        this.startLocation = validateLocation(startLocation);
+        this.destination = validateLocation(destination);
 
-        this.segments = new ArrayList<>();
-        this.bookings = new ArrayList<>();
+        if (!Double.isFinite(totalDistance) || totalDistance <= 0) {
+            throw new IllegalArgumentException("Invalid ride distance.");
+        }
+
+        this.totalDistance = totalDistance;
+
+        this.firstPassenger = firstPassenger;
+
+        this.bookings = new ArrayList<>(); // arraylist ot store bookings
 
         this.status = RideStatus.SCHEDULED;
 
 
-        // Create the first passenger's booking
-        RideBooking firstBooking = new RideBooking(
-                firstBookingId,
-                firstPassenger,
-                getStartPoint(),
-                getDestinationPoint()
-        );
+        //first booking automatically also auto confirm // this is an obj
+        RideBooking firstBooking = new RideBooking(firstBookingId, firstPassenger, this.startLocation, this.destination, 0, this.totalDistance);
 
-        // First passenger is automatically confirmed
         firstBooking.confirmBooking();
 
-        this.bookings.add(firstBooking);
+        bookings.add(firstBooking); // adding to list
+
+        // not available as on the way
+        vehicle.setAvailable(false);
 
 
-        // Vehicle is now reserved for this ride
-        this.vehicle.setAvailable(false);
-
-        // Generate the route segments
-        rebuildSegments();
     }
 
 
-    // Validate ride ID
-    private int validateRideId(int rideId) {
+    // Validate------------------------------
+    private String validateLocation(String location) {
 
-        if (rideId <= 0) {
-            throw new IllegalArgumentException(
-                    "Ride ID must be a positive number."
-            );
+        if (location == null || location.trim().isEmpty()) {
+            throw new IllegalArgumentException("Location cannot be empty.");
         }
 
-        return rideId;
+        return location.trim();
     }
+//---------------------
 
 
-    // Validate original route
-    private void validateRoutePoints(ArrayList<RoutePoint> routePoints) {
 
-        if (routePoints == null || routePoints.size() < 2) {
-            throw new IllegalArgumentException(
-                    "A route must contain at least a starting point and destination."
-            );
-        }
-
-        for (int i = 0; i < routePoints.size(); i++) {
-
-            if (routePoints.get(i) == null) {
-                throw new IllegalArgumentException(
-                        "Route cannot contain null points."
-                );
-            }
-        }
-
-
-        // First point must be at 0 km
-        if (routePoints.get(0).getDistanceFromStartKm() != 0) {
-            throw new IllegalArgumentException(
-                    "The original starting point must have distance 0 km."
-            );
-        }
-
-
-        // Every next point must be farther along the route
-        for (int i = 1; i < routePoints.size(); i++) {
-
-            if (routePoints.get(i).getDistanceFromStartKm()
-                    <= routePoints.get(i - 1).getDistanceFromStartKm()) {
-
-                throw new IllegalArgumentException(
-                        "Route points must be arranged in increasing distance order."
-                );
-            }
-        }
-    }
-
-
-    // Get original starting point
-    public RoutePoint getStartPoint() {
-        return routePoints.get(0);
-    }
-
-
-    // Get original destination
-    public RoutePoint getDestinationPoint() {
-        return routePoints.get(routePoints.size() - 1);
-    }
-
-
-    // Get original route distance
-    public double getTotalDistanceKm() {
-
-        return getStartPoint().distanceTo(getDestinationPoint());
-    }
-
-
-    // Add a new passenger booking
-    public void addBooking(RideBooking booking) {
-
-        if (status != RideStatus.SCHEDULED) {
-            throw new IllegalStateException(
-                    "New passengers cannot join a ride that has already started."
-            );
-        }
-
-        if (booking == null) {
-            throw new IllegalArgumentException(
-                    "Booking cannot be null."
-            );
-        }
-
-        if (booking.getStatus() != RideBooking.BookingStatus.PENDING) {
-            throw new IllegalArgumentException(
-                    "A new passenger booking must be pending."
-            );
-        }
-
-
-        // Check duplicate booking ID and passenger
-        for (RideBooking existingBooking : bookings) {
-
-            if (existingBooking.getBookingId() == booking.getBookingId()) {
-                throw new IllegalArgumentException(
-                        "Duplicate booking ID."
-                );
-            }
-
-            if (existingBooking.getPassenger().getId()
-                    == booking.getPassenger().getId()) {
-
-                throw new IllegalArgumentException(
-                        "This passenger already has a booking in this ride."
-                );
-            }
-        }
-
-
-        // Check whether passenger's journey is inside the original route
-        validateBookingRoute(booking);
-
-
-        // Check vehicle capacity
-        if (!hasEnoughCapacity(booking)) {
-            throw new IllegalStateException(
-                    "Vehicle passenger capacity has been reached."
-            );
-        }
-
-
-        // Store booking as pending
-        bookings.add(booking);
-
-        // Update segments using new passenger locations
-        rebuildSegments();
-    }
-
-
-    // Validate passenger pickup and drop-off positions
-    private void validateBookingRoute(RideBooking booking) {
-
-        double pickupDistance =
-                booking.getPickupPoint().getDistanceFromStartKm();
-
-        double dropoffDistance =
-                booking.getDropoffPoint().getDistanceFromStartKm();
-
-        double startDistance =
-                getStartPoint().getDistanceFromStartKm();
-
-        double destinationDistance =
-                getDestinationPoint().getDistanceFromStartKm();
-
-
-        if (pickupDistance < startDistance ||
-                dropoffDistance > destinationDistance) {
-
-            throw new IllegalArgumentException(
-                    "Passenger journey must remain within the original route."
-            );
-        }
-
-
-        if (dropoffDistance <= pickupDistance) {
-            throw new IllegalArgumentException(
-                    "Drop-off must be after pickup."
-            );
-        }
-    }
-
-
-    // Check vehicle capacity
-    private boolean hasEnoughCapacity(RideBooking newBooking) {
-
-        ArrayList<RideBooking> consideredBookings =
-                new ArrayList<>(bookings);
-
-        consideredBookings.add(newBooking);
-
-
-        int maximumPassengers = 0;
-
-
-        // Check passenger count at every pickup position
-        for (RideBooking startingBooking : consideredBookings) {
-
-            if (!occupiesSeat(startingBooking)) {
-                continue;
-            }
-
-            double currentPosition =
-                    startingBooking.getPickupPoint().getDistanceFromStartKm();
-
-            int passengerCount = 0;
-
-
-            for (RideBooking booking : consideredBookings) {
-
-                if (!occupiesSeat(booking)) {
-                    continue;
-                }
-
-                double pickup =
-                        booking.getPickupPoint().getDistanceFromStartKm();
-
-                double dropoff =
-                        booking.getDropoffPoint().getDistanceFromStartKm();
-
-
-                // Passenger is inside the vehicle at this position
-                if (pickup <= currentPosition &&
-                        dropoff > currentPosition) {
-
-                    passengerCount++;
-                }
-            }
-
-
-            if (passengerCount > maximumPassengers) {
-                maximumPassengers = passengerCount;
-            }
-        }
-
-
-        return maximumPassengers <= vehicle.getPassengerCapacity();
-    }
-
-
-    // Check whether a booking currently occupies a seat
-    private boolean occupiesSeat(RideBooking booking) {
-
-        return booking.getStatus() == RideBooking.BookingStatus.PENDING ||
-                booking.getStatus() == RideBooking.BookingStatus.CONFIRMED;
-    }
-
-
-    // Approve an additional passenger
-    public void approveBooking(int bookingId, Rider approvingPassenger) {
-
-        checkFirstPassengerPermission(approvingPassenger);
-
-
-        RideBooking booking = findBooking(bookingId);
-
-
-        if (booking == null) {
-            throw new IllegalArgumentException(
-                    "Booking not found."
-            );
-        }
-
-
-        booking.confirmBooking();
-    }
-
-
-    // Reject an additional passenger
-    public void rejectBooking(int bookingId, Rider approvingPassenger) {
-
-        checkFirstPassengerPermission(approvingPassenger);
-
-
-        RideBooking booking = findBooking(bookingId);
-
-
-        if (booking == null) {
-            throw new IllegalArgumentException(
-                    "Booking not found."
-            );
-        }
-
-
-        booking.cancelBooking();
-
-        rebuildSegments();
-    }
-
-
-    // Verify first passenger's permission
-    private void checkFirstPassengerPermission(Rider approvingPassenger) {
-
-        if (approvingPassenger == null ||
-                approvingPassenger.getId() != getFirstPassenger().getId()) {
-
-            throw new SecurityException(
-                    "Only the first passenger can approve or reject new passengers."
-            );
-        }
-    }
-
-
-    // Get first passenger
-    public Rider getFirstPassenger() {
-
-        return bookings.get(0).getPassenger();
-    }
-
-
-    // Find booking using booking ID
-    private RideBooking findBooking(int bookingId) {
-
-        for (RideBooking booking : bookings) {
-
-            if (booking.getBookingId() == bookingId) {
-                return booking;
-            }
-        }
-
-        return null;
-    }
-
-
-    // Rebuild segments using all route and passenger locations
-    private void rebuildSegments() {
-
-        ArrayList<RoutePoint> allPoints =
-                new ArrayList<>(routePoints);
-
-
-        // Add passenger pickup and drop-off locations
-        for (RideBooking booking : bookings) {
-
-            if (booking.getStatus() !=
-                    RideBooking.BookingStatus.CANCELLED) {
-
-                allPoints.add(booking.getPickupPoint());
-                allPoints.add(booking.getDropoffPoint());
-            }
-        }
-
-
-        // Arrange points by distance from original starting point
-        allPoints.sort(
-                Comparator.comparingDouble(
-                        RoutePoint::getDistanceFromStartKm
-                )
-        );
-
-
-        // Remove duplicate positions
-        ArrayList<RoutePoint> uniquePoints = new ArrayList<>();
-
-        for (RoutePoint point : allPoints) {
-
-            if (uniquePoints.isEmpty() ||
-                    Double.compare(
-                            point.getDistanceFromStartKm(),
-                            uniquePoints.get(uniquePoints.size() - 1)
-                                    .getDistanceFromStartKm()
-                    ) != 0) {
-
-                uniquePoints.add(point);
-            }
-        }
-
-
-        // Create new segments
-        segments.clear();
-
-        for (int i = 0; i < uniquePoints.size() - 1; i++) {
-
-            RideSegment segment = new RideSegment(
-                    uniquePoints.get(i),
-                    uniquePoints.get(i + 1)
-            );
-
-            segments.add(segment);
-        }
-    }
-
-
-    // Start ride
-    public void startRide() {
-
-        if (status != RideStatus.SCHEDULED) {
-            throw new IllegalStateException(
-                    "Ride cannot be started."
-            );
-        }
-
-
-        // All pending bookings must be approved or rejected first
-        for (RideBooking booking : bookings) {
-
-            if (booking.getStatus() ==
-                    RideBooking.BookingStatus.PENDING) {
-
-                throw new IllegalStateException(
-                        "Resolve all pending passenger requests before starting the ride."
-                );
-            }
-        }
-
-
-        this.status = RideStatus.IN_PROGRESS;
-    }
-
-
-    // Complete ride
-    public void completeRide() {
-
-        if (status != RideStatus.IN_PROGRESS) {
-            throw new IllegalStateException(
-                    "Only an ongoing ride can be completed."
-            );
-        }
-
-
-        for (RideBooking booking : bookings) {
-
-            if (booking.getStatus() ==
-                    RideBooking.BookingStatus.CONFIRMED) {
-
-                booking.completeBooking();
-            }
-        }
-
-
-        this.status = RideStatus.COMPLETED;
-
-        // Vehicle becomes available again
-        this.vehicle.setAvailable(true);
-    }
-
-
-    // Cancel ride
-    public void cancelRide() {
-
-        if (status != RideStatus.SCHEDULED) {
-            throw new IllegalStateException(
-                    "Only a scheduled ride can be cancelled."
-            );
-        }
-
-
-        for (RideBooking booking : bookings) {
-
-            if (booking.getStatus() == RideBooking.BookingStatus.PENDING ||
-                    booking.getStatus() == RideBooking.BookingStatus.CONFIRMED) {
-
-                booking.cancelBooking();
-            }
-        }
-
-
-        this.status = RideStatus.CANCELLED;
-
-        // Release vehicle
-        this.vehicle.setAvailable(true);
-    }
-
-
-    // Getters
+    // getters--------------------
     public int getRideId() {
         return rideId;
     }
@@ -551,34 +125,323 @@ public class Ride {
         return vehicle;
     }
 
-    public ArrayList<RoutePoint> getRoutePoints() {
-        return new ArrayList<>(routePoints);
+    public String getStartLocation() {
+        return startLocation;
     }
 
-    public ArrayList<RideSegment> getSegments() {
-        return new ArrayList<>(segments);
+    public String getDestination() {
+        return destination;
     }
 
-    public ArrayList<RideBooking> getBookings() {
-        return new ArrayList<>(bookings);
+    public double getTotalDistance() {
+        return totalDistance;
+    }
+
+    public Rider getFirstPassenger() {
+        return firstPassenger;
     }
 
     public RideStatus getStatus() {
         return status;
     }
 
+    public ArrayList<RideBooking> getBookings() {
+        return new ArrayList<>(bookings);
+    }
+//---------------------------------------------
 
-    // Display ride information
+
+
+
+    // another  booking
+    public void addBooking(RideBooking booking) {           // makes sure another is going the way to the way of my destination
+                                                            // checks if duplicate and also for capacity
+
+        if (status != RideStatus.SCHEDULED) {
+
+            throw new IllegalStateException("Passengers can only join a scheduled ride.");
+        }
+
+        if (booking == null) {
+            throw new IllegalArgumentException("Booking cannot be null.");
+        }
+
+        // another should travel in the way we are
+
+        if (booking.getPickupDistance() < 0 || booking.getDropoffDistance() > totalDistance) {
+
+            throw new IllegalArgumentException("Passenger's journey is outside the original route.");
+        }
+
+
+
+        if (booking.getPassenger().getId() == driver.getId()) {
+
+            throw new IllegalArgumentException("Driver cannot join their own ride as a passenger.");
+        }
+
+
+        // duplicate booking and passenger
+        for (RideBooking existingBooking : bookings) {
+
+            if (existingBooking.getBookingId() == booking.getBookingId()) {
+
+                throw new IllegalArgumentException("This booking ID already exists.");
+            }
+
+            if (existingBooking.getPassenger().getId() == booking.getPassenger().getId()) {
+
+                throw new IllegalArgumentException("This passenger already has a booking in this ride.");
+            }
+        }
+
+        //  capacity
+        if (!hasEnoughCapacity(booking)) {
+
+            throw new IllegalStateException("Not enough passenger seats available.");
+        }
+
+        bookings.add(booking); // adding to list of booking
+    }
+
+
+
+
+//-------------------------------------------------------------------------need some braining power forgetting
+
+    // capacity checker
+    public boolean hasEnoughCapacity(RideBooking newBooking) {
+
+        if (newBooking == null) {
+            throw new IllegalArgumentException("Booking cannot be null.");
+        }
+
+
+        if (  countPassengersAt(newBooking.getPickupDistance(), newBooking) > vehicle.getPassengerCapacity()) {
+
+            return false;
+        }
+
+        // check capacity at pickup points of passenger
+        for (RideBooking existingBooking : bookings) {
+
+            if (existingBooking.getStatus() == RideBooking.BookingStatus.PENDING ||
+                    existingBooking.getStatus() == RideBooking.BookingStatus.CONFIRMED) {
+
+
+                double position = existingBooking.getPickupDistance();
+
+                if (position >= newBooking.getPickupDistance()   &&   position < newBooking.getDropoffDistance()) {
+
+
+                    if (countPassengersAt(position, newBooking) > vehicle.getPassengerCapacity()) {
+
+                        return false;
+                    }
+
+                }
+
+
+
+            }
+
+
+        }
+
+        return true;
+    }
+
+
+    // counts the passengers travel at a specific route position
+    private int countPassengersAt(double position, RideBooking newBooking) {
+
+        int passengerCount = 0;
+
+
+
+        for (RideBooking booking : bookings) {
+
+
+            // Canceled and completed bookings do not take seats
+            if (booking.getStatus() == RideBooking.BookingStatus.PENDING
+                    || booking.getStatus() == RideBooking.BookingStatus.CONFIRMED) {
+
+
+                if (booking.getPickupDistance() <= position   &&   booking.getDropoffDistance() > position) {
+
+                    passengerCount++;
+                }
+
+
+            }
+
+
+        }
+
+        // Include the new passenger in the count
+        if (newBooking.getPickupDistance() <= position
+                && newBooking.getDropoffDistance() > position) {
+
+
+
+            passengerCount++;
+
+
+        }
+
+        return passengerCount;
+    }
+
+//-------------------------------------------------------------------------
+
+
+
+
+
+    // approves another passenger booking by the first person
+    public void approveBooking(int bookingId, Rider approver) {
+
+        checkFirstPassenger(approver);
+
+        if (status != RideStatus.SCHEDULED) {
+
+            throw new IllegalStateException("Bookings cannot be approved now.");
+        }
+
+        RideBooking booking = findBooking(bookingId);
+
+        booking.confirmBooking();
+    }
+
+
+    // Rejects another passenger's booking
+    public void rejectBooking(int bookingId, Rider approver) {
+
+        checkFirstPassenger(approver);
+
+        if (status != RideStatus.SCHEDULED) {
+
+            throw new IllegalStateException("Bookings cannot be rejected now.");
+        }
+
+        RideBooking booking = findBooking(bookingId);
+
+        booking.cancelBooking();
+    }
+
+
+
+
+
+
+    // verify for only first passenger can approve or reject requests // helper method
+    private void checkFirstPassenger(Rider approver) {
+
+        if (approver == null || approver.getId() != firstPassenger.getId()) {
+
+            throw new IllegalStateException("Only the first passenger can approve or reject bookings.");
+        }
+    }
+
+
+
+
+    // find/ checks for  a booking to accept or reject that specific booking
+    private RideBooking findBooking(int bookingId) {
+
+        for (RideBooking booking : bookings) {
+
+            if (booking.getBookingId() == bookingId) {
+                return booking;
+            }
+        }
+
+        throw new IllegalArgumentException("Booking not found.");
+    }
+
+
+
+
+    // start ride
+    public void startRide() {
+
+        if (status != RideStatus.SCHEDULED) {
+            // need to schedule
+            throw new IllegalStateException("This ride cannot be started.");
+        }
+
+        // all requests must be approved or rejected first
+        for (RideBooking booking : bookings) {
+
+            if (booking.getStatus() == RideBooking.BookingStatus.PENDING) { // checks for pending
+
+                throw new IllegalStateException("There are still pending booking requests.");
+            }
+        }
+
+        status = RideStatus.IN_PROGRESS;
+    }
+
+
+
+
+    // complete ride
+    public void completeRide() {
+
+        if (status != RideStatus.IN_PROGRESS) {
+
+            throw new IllegalStateException("Only an ongoing ride can be completed.");
+        }
+            // for all if confirmed ride then completed
+        for (RideBooking booking : bookings) {
+
+            if (booking.getStatus() == RideBooking.BookingStatus.CONFIRMED) {
+                booking.completeBooking();
+            }
+        }
+
+        status = RideStatus.COMPLETED;
+
+        // again available
+        vehicle.setAvailable(true);
+    }
+
+
+    // cancel before start
+    public void cancelRide() {
+                                                        // checks if the there is pending or confirmed as the ride didnt even start this
+                                                                        // also is cancel for other this is not canceling one passenger but the whole
+        if (status != RideStatus.SCHEDULED) {
+
+            throw new IllegalStateException("Only a scheduled ride can be cancelled.");
+        }
+
+        for (RideBooking booking : bookings) {
+
+            if (booking.getStatus() == RideBooking.BookingStatus.PENDING || booking.getStatus() == RideBooking.BookingStatus.CONFIRMED) {
+
+                booking.cancelBooking();
+            }
+        }
+
+        status = RideStatus.CANCELLED;
+
+        // available again
+        vehicle.setAvailable(true);
+
+    }
+
+
     @Override
     public String toString() {
 
-        return "Ride ID: " + rideId +
-                "\nDriver: " + driver.getName() +
-                "\nVehicle: " + vehicle.getVehicleType() +
-                "\nStarting Point: " + getStartPoint().getLocationName() +
-                "\nDestination: " + getDestinationPoint().getLocationName() +
-                "\nTotal Distance: " + getTotalDistanceKm() + " km" +
-                "\nPassenger Bookings: " + bookings.size() +
-                "\nRide Status: " + status;
+        return "Ride ID: " + rideId
+                + "\nDriver: " + driver.getName()
+                + "\nVehicle: " + vehicle.getVehicleType()
+                + "\nStart: " + startLocation
+                + "\nDestination: " + destination
+                + "\nTotal Distance: " + totalDistance + " km"
+                + "\nTotal Bookings: " + bookings.size()
+                + "\nRide Status: " + status;
     }
 }

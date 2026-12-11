@@ -1,150 +1,174 @@
 package app.ride;
+
 import app.userTypes.Rider;
-
-
-
-// shows how much one travels
-// only rider should be passenger not admin/driver
-//
-
 
 public class RideBooking {
 
-    // status
-    public enum BookingStatus {
-                                                              // enum is used to define a set of constants
-        PENDING, CONFIRMED, CANCELLED, COMPLETED
 
+    public enum BookingStatus {   // enum to define a fixed set of constant // low knowledge here
+        PENDING,
+        CONFIRMED,
+        CANCELLED,
+        COMPLETED
     }
 
 
-
     private final int bookingId;
-    private final Rider passenger;      // passenger is rider only read comment in starting line 2 i guess
-    private final RoutePoint pickupPoint;
-    private final RoutePoint dropoffPoint;
-    private final double distanceKm;
+    private final Rider passenger;
+
+    private final String pickupLocation;
+    private final String dropoffLocation;
+// location
+
+  // distance
+    private final double pickupDistance;
+    private final double dropoffDistance;
+
     private BookingStatus status;
 
 
 
-    public RideBooking(int bookingId, Rider passenger, RoutePoint pickupPoint, RoutePoint dropoffPoint) {
+    public RideBooking(int bookingId, Rider passenger, String pickupLocation, String dropoffLocation, double pickupDistance, double dropoffDistance) {
 
-        this.bookingId = validateBookingId(bookingId);
+        if (bookingId <= 0) {
+
+            throw new IllegalArgumentException("Booking ID must be positive.");
+        }
 
         if (passenger == null) {
 
             throw new IllegalArgumentException("Passenger cannot be null.");
         }
 
+        this.pickupLocation = validateLocation(pickupLocation);
+        this.dropoffLocation = validateLocation(dropoffLocation);
 
-        if (pickupPoint == null || dropoffPoint == null) {
+        validateDistance(pickupDistance, dropoffDistance);
 
-            throw new IllegalArgumentException("Pickup and drop-off points cannot be null.");
-        }
-
+        this.bookingId = bookingId;
         this.passenger = passenger;
-        this.pickupPoint = pickupPoint;
-        this.dropoffPoint = dropoffPoint;
+        this.pickupDistance = pickupDistance;
+        this.dropoffDistance = dropoffDistance;
 
-        this.distanceKm = pickupPoint.distanceTo(dropoffPoint); // method from the RoutePoint to calculate individual distance
+        // booking waits for being approved
+        this.status = BookingStatus.PENDING;
 
-        this.status = BookingStatus.PENDING; // waiting to confirm
 
 
     }
 
 
-    // Validator---------------
-    private int validateBookingId(int bookingId) {
+    // Validators-------------------------------
+    private String validateLocation(String location) {
 
-        if (bookingId <= 0) {
-
-            throw new IllegalArgumentException("Booking ID must be a positive number.");
+        if (location == null || location.trim().isEmpty()) {
+            throw new IllegalArgumentException("Location cannot be empty.");
         }
 
-        return bookingId;
+        return location.trim(); // return without white space
     }
-//-------------
+
+
+    private void validateDistance(double pickupDistance, double dropoffDistance) {
+
+        if (!Double.isFinite(pickupDistance) || pickupDistance < 0) { // should be finite and positive
+
+            throw new IllegalArgumentException("Invalid pickup distance.");
+        }
+
+        if (!Double.isFinite(dropoffDistance) || dropoffDistance <= pickupDistance) {
+
+            throw new IllegalArgumentException("Drop-off distance must be greater than pickup distance.");
+        }
+    }
+//------------------------------------------------------
 
 
 
-
-
-    // Getters-----------
+    // getters----------------------
     public int getBookingId() {
-        return this.bookingId;
+        return bookingId;
     }
 
     public Rider getPassenger() {
-        return this.passenger;
+        return passenger;
     }
 
-    public RoutePoint getPickupPoint() {
-        return this.pickupPoint;
+    public String getPickupLocation() {
+        return pickupLocation;
     }
 
-    public RoutePoint getDropoffPoint() {
-        return this.dropoffPoint;
+    public String getDropoffLocation() {
+        return dropoffLocation;
     }
 
+    public double getPickupDistance() {
+        return pickupDistance;
+    }
+
+    public double getDropoffDistance() {
+        return dropoffDistance;
+    }
+
+    //calculates travel distance
     public double getDistanceKm() {
-        return this.distanceKm;
+        return dropoffDistance - pickupDistance;
     }
 
     public BookingStatus getStatus() {
-        return this.status;
+        return status;
     }
-//----------------------------------------------------
+//--------------------------------
 
 
 
-
+    // Confirms a passenger's booking
     public void confirmBooking() {
 
         if (status != BookingStatus.PENDING) {
-
+            // must be in pending
             throw new IllegalStateException("Only pending bookings can be confirmed.");
         }
 
-        this.status = BookingStatus.CONFIRMED;
+        status = BookingStatus.CONFIRMED;
+
     }
 
 
-
-    public void cancelBooking() {                           // canceled/completed cant be cancelled
+    // cancels booking
+    public void cancelBooking() {
 
         if (status == BookingStatus.CANCELLED || status == BookingStatus.COMPLETED) {
 
             throw new IllegalStateException("This booking cannot be cancelled.");
-
         }
 
-        this.status = BookingStatus.CANCELLED;
+        status = BookingStatus.CANCELLED;
+
     }
 
 
 
     public void completeBooking() {
 
-        if (status != BookingStatus.CONFIRMED) {        // if only confirmed then to complete
+        if (status != BookingStatus.CONFIRMED) {
 
             throw new IllegalStateException("Only confirmed bookings can be completed.");
+
         }
 
-        this.status = BookingStatus.COMPLETED;
-
+        status = BookingStatus.COMPLETED;
     }
 
 
-    // Display booking information
     @Override
     public String toString() {
 
-        return "Booking ID: " + bookingId + "\nPassenger: " + passenger.getName() +
-
-                "\nPickup: " + pickupPoint.getLocationName() + "\nDrop-off: " + dropoffPoint.getLocationName() +
-
-                "\nDistance: " + distanceKm + " km" + "\nStatus: " + status;
+        return "Booking ID: " + bookingId
+                + "\nPassenger: " + passenger.getName()
+                + "\nPickup: " + pickupLocation
+                + "\nDrop-off: " + dropoffLocation
+                + "\nDistance: " + getDistanceKm() + " km"
+                + "\nStatus: " + status;
     }
 }
