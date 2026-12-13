@@ -1,7 +1,7 @@
 package app.exceptions;
 
 public class VehicleNotAvailableException extends Exception {
-      public VehicleNotAvailableException(String message){
+    public VehicleNotAvailableException(String message){
         super(message);
     }
 }
