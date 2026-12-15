@@ -317,7 +317,7 @@ public class Ride {
     }
 
 
-
+// ride java is to manage one ride and ride service is to manage all the services in the app
 
 
 

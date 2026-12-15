@@ -47,9 +47,15 @@ public class RideService
     //  creating a ride
 
     // driver and first passenger create a ride
-    public Ride createRide(Driver driver, Vehicle vehicle, Rider firstRider, String startLocation, String destination, double totalDistance) throws VehicleNotAvailableException, BookingException
-    {
+    public Ride createRide(Driver driver, Vehicle vehicle, Rider firstRider, String startLocation, String destination, double totalDistance)
+                                        throws VehicleNotAvailableException, BookingException {
 
+
+        ///////////// min 1 km it is kind of vague but lets keep it just added this check so it says ride should be at least 1 km
+        if (!Double.isFinite(totalDistance) || totalDistance < MIN_TRIP_KM) {
+            throw new BookingException("Total ride distance must be at least 1 km.");
+        }
+        ///////////
         // a driver cannot have two active rides at once
         if (driverIsBusy(driver))
         {
@@ -213,6 +219,12 @@ public class RideService
 
         Ride ride = findRide(rideID);
 
+       ////////// checks if the ride is schedule if schedule it stops the ride should start not schedule
+        if (ride.getRideStatus() == Ride.statusOfRide.schedule) {
+            throw new BookingException("Fare can only be calculated after the ride starts.");
+        }
+        ////////////
+
         // passengers who were really in the car
         ArrayList<RideBooking> riders = new ArrayList<>();
         RideBooking booking = null;
@@ -277,11 +289,11 @@ public class RideService
                     onBoard++;
                 }
             }
-
-            double partCost = (to - from) * vehicle.getFarePerKm();
+//////////////////
+            double partCost = vehicle.calculateDistanceFare(to - from); // we have built-in method in vehicle
             fare += partCost / onBoard;
         }
-
+/////////////////
         return Math.round(fare * 100.0) / 100.0;
     }
 
@@ -319,6 +331,8 @@ public class RideService
 
     private double roundToOneDecimal(double value)
     {
-        return Math.round(value * 10.0) / 10.0;
+        ///////////////
+        return Math.floor(value * 10.0) / 10.0; // round to floor as floor will always at least 1 km travel
+    //////////////////////
     }
 }
