@@ -1,145 +1,173 @@
 package app.ride;
+
 import app.userTypes.Rider;
 
 public class RideBooking {
 
-    public enum StatusOfBooking{
+    public enum StatusOfBooking {
         pending, confirm, cancel, complete
     }
-    // statuses // enum is for defining fixed set of const
 
-    private StatusOfBooking Status;
+    private final int bookingID;
+    private final Rider passenger;
+    private final String pick_location;
+    private final String drop_location;
+    private final double pick_Distance;
+    private final double drop_distance;
 
-    private int BookingID;
-    private Rider passenger;
-
-    private String pick_location;
-    private String drop_location;
-
-    private double pick_Distance;
-    private double drop_distance;
+    private StatusOfBooking status;
 
 
-    public RideBooking(int BookingID, Rider passenger, String pick_location, String drop_location, double pick_Distance, double drop_distance){
+    // Constructor
+    public RideBooking(int bookingID, Rider passenger,
+                       String pick_location, String drop_location,
+                       double pick_Distance, double drop_distance) {
 
-        if(BookingID <=0){
-            throw new IllegalArgumentException("Booking ID need to be positive");
+        if (bookingID <= 0) {
+            throw new IllegalArgumentException(
+                    "Booking ID must be positive."
+            );
         }
 
-        if(passenger == null){
-            throw new IllegalArgumentException("passenger cant be null");
+        if (passenger == null) {
+            throw new IllegalArgumentException(
+                    "Passenger cannot be null."
+            );
         }
 
+        validateLocation(pick_location, "Pickup location");
+        validateLocation(drop_location, "Drop location");
 
+        if (!Double.isFinite(pick_Distance) ||
+                !Double.isFinite(drop_distance)) {
 
-        this.pick_location = validateLocation(pick_location);
-        this.drop_location = validateLocation(drop_location);
-
-
-        if(pick_Distance < 0 || !Double.isFinite(pick_Distance)){
-            throw new IllegalArgumentException("Invalid pick distance");
-        }
-        if(drop_distance <= pick_Distance || !Double.isFinite(drop_distance)){
-            throw new IllegalArgumentException("Invalid Drop distance");
+            throw new IllegalArgumentException(
+                    "Pickup and drop distances must be valid numbers."
+            );
         }
 
-        // after verified and all good
-        this.BookingID = BookingID;
+        if (pick_Distance < 0) {
+            throw new IllegalArgumentException(
+                    "Pickup distance cannot be negative."
+            );
+        }
+
+        if (drop_distance <= pick_Distance) {
+            throw new IllegalArgumentException(
+                    "Drop distance must be greater than pickup distance."
+            );
+        }
+
+        this.bookingID = bookingID;
         this.passenger = passenger;
+        this.pick_location = pick_location.trim();
+        this.drop_location = drop_location.trim();
         this.pick_Distance = pick_Distance;
         this.drop_distance = drop_distance;
 
-        this.Status = StatusOfBooking.pending; //req should be in pending
-
-
+        this.status = StatusOfBooking.pending;
     }
 
-    ///////////////////
 
-    private String validateLocation(String Location){
-        if(Location == null || Location.trim().isEmpty()){
-            throw new IllegalArgumentException("Location cant be null or empty");
+    // Location validation
+    private void validateLocation(String location, String fieldName) {
+
+        if (location == null || location.isBlank()) {
+            throw new IllegalArgumentException(
+                    fieldName + " cannot be empty."
+            );
         }
 
-        return Location.trim();
+        if (location.contains("|")) {
+            throw new IllegalArgumentException(
+                    "The | character is not allowed in a location."
+            );
+        }
     }
 
-    //////////////////
-    // getters
 
-    public StatusOfBooking getStatus(){
-        return this.Status;
-    }
+    // Booking status changes
 
-    public int getBookingID(){
-        return this.BookingID;
-    }
-    public Rider getPassenger(){
-        return this.passenger;
-    }
+    public void markConfirmed() {
 
-    public String get_pick_location(){
-        return this.pick_location;
-    }
-    public String get_drop_location(){
-        return this.drop_location;
+        if (status != StatusOfBooking.pending) {
+            throw new IllegalStateException(
+                    "Only pending bookings can be confirmed."
+            );
+        }
+
+        status = StatusOfBooking.confirm;
     }
 
-    public double get_pick_Distance(){
+
+    public void markCancelled() {
+
+        if (status == StatusOfBooking.complete ||
+                status == StatusOfBooking.cancel) {
+
+            throw new IllegalStateException(
+                    "This booking cannot be cancelled."
+            );
+        }
+
+        status = StatusOfBooking.cancel;
+    }
+
+
+    public void markCompleted() {
+
+        if (status != StatusOfBooking.confirm) {
+            throw new IllegalStateException(
+                    "Only confirmed bookings can be completed."
+            );
+        }
+
+        status = StatusOfBooking.complete;
+    }
+
+
+    // Getters
+
+    public int getBookingID() {
+        return bookingID;
+    }
+
+    public Rider getPassenger() {
+        return passenger;
+    }
+
+    public String get_pick_location() {
+        return pick_location;
+    }
+
+    public String get_drop_location() {
+        return drop_location;
+    }
+
+    public double get_pick_Distance() {
         return pick_Distance;
     }
-    public double get_drop_distance(){
-        return this.drop_distance;
-    }
-    ///////////////////////////////////
 
-    // calculating distance of traveling
-    public double getTravelDistance(){
-        return (get_drop_distance() - get_pick_Distance()) ;
+    public double get_drop_distance() {
+        return drop_distance;
     }
 
-    // when first passenger confirms
-    public void confirmBooking(){
-        if(Status != StatusOfBooking.pending){
-            throw new IllegalStateException("to confirm status should be in pending");
-
-        }
-
-        this.Status = StatusOfBooking.confirm;
+    public double getTravelDistance() {
+        return drop_distance - pick_Distance;
     }
 
-    // when canceling
-    public void cancelBooking(){
-        if(Status == StatusOfBooking.cancel || Status == StatusOfBooking.complete ){
-            throw new IllegalStateException("can cancel if ride is not done or not canceled");
-        }
-
-        this.Status = StatusOfBooking.cancel;
+    public StatusOfBooking getStatus() {
+        return status;
     }
-
-    // when travel done
-    public void completeBooking(){
-        if(Status != StatusOfBooking.confirm){
-            throw new IllegalStateException("ride can complete if passenger confirmed before");
-
-        }
-
-        this.Status = StatusOfBooking.complete;
-    }
-
 
 
     @Override
     public String toString() {
 
-        return "Booking ID: " + BookingID
-                + "\nPassenger: " + getPassenger().getName()
-                + "\nPickup: " + get_pick_location()
-                + "\nDrop-off: " + get_drop_location()
-                + "\nDistance: " + getTravelDistance() + " km"
-                + "\nStatus: " + getStatus();
+        return "Booking ID: " + bookingID +
+                " | Passenger: " + passenger.getName() +
+                " | Pickup: " + pick_location +
+                " | Pickup position: " + pick_Distance + " km" +
+                " | Status: " + status;
     }
-
-
-
 }

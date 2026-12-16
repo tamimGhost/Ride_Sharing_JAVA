@@ -8,98 +8,60 @@ import app.userTypes.Rider;
 import app.userTypes.User;
 
 import app.vehicleTypes.Vehicle;
-
 import app.persistance.DataManager;
 
-import app.exceptions.VehicleNotAvailableException;
 import app.exceptions.BookingException;
+import app.exceptions.DataStorageException;
 import app.exceptions.RideNotFoundException;
 import app.exceptions.UserNotFoundException;
-import app.exceptions.DataStorageException;
+import app.exceptions.VehicleNotAvailableException;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Random;
 
 
-// Manages all rides in the application.
-// Rides and bookings are saved using DataManager:
-//
-// rides.txt:
-// ID|driverID|vehicleID|firstRiderID|firstBookingID|start|destination|distance|status
-//
-// booking.txt:
-// ID|rideID|riderID|pickLocation|pickDistance|status
-
-
-public class RideService
-{
+public class RideService {
 
     public static final String RIDES_FILE = "rides.txt";
     public static final String BOOKINGS_FILE = "booking.txt";
 
-
-    // A passenger travels at least this far.
     private static final double MIN_TRIP_KM = 1.0;
-
 
     private ArrayList<Ride> rideList;
 
-
-    // Gives unique IDs to rides and bookings.
     private int nextRideID;
     private int nextBookingID;
 
-
-    // Makes the simulated pickup distance.
-    private Random random;
-
-
-    // null means "don't save" (only memory).
     private DataManager dataManager;
 
-
-    // Needed to turn saved IDs back into users and vehicles.
     private AuthService authService;
     private VehicleService vehicleService;
 
 
-    // --------------------------------------------------
-    // CONSTRUCTORS
-    // --------------------------------------------------
+    // Memory-only constructor
+    public RideService() {
 
-    // Memory only, nothing is saved.
-    public RideService()
-    {
         rideList = new ArrayList<>();
 
         nextRideID = 1;
         nextBookingID = 1;
-
-        random = new Random();
-
-        dataManager = null;
-        authService = null;
-        vehicleService = null;
     }
 
 
-    // Saves rides and bookings, and loads the ones already saved.
-    // AuthService and VehicleService must be created before this.
-    public RideService(
-            DataManager dataManager,
-            AuthService authService,
-            VehicleService vehicleService
-    ) throws DataStorageException
-    {
+    // Constructor with file handling
+    public RideService(DataManager dataManager,
+                       AuthService authService,
+                       VehicleService vehicleService)
+            throws DataStorageException {
+
         this();
 
         if (dataManager == null ||
                 authService == null ||
-                vehicleService == null)
-        {
+                vehicleService == null) {
+
             throw new IllegalArgumentException(
-                    "DataManager, AuthService and VehicleService cannot be null."
+                    "Required services cannot be null."
             );
         }
 
@@ -111,126 +73,71 @@ public class RideService
     }
 
 
-    // --------------------------------------------------
-    // CREATING A RIDE
-    // --------------------------------------------------
+    // =====================================================
+    // 1. FIRST RIDER CREATES THE RIDE
+    // =====================================================
 
-    // Driver and first passenger create a ride.
-    //
-    // IMPORTANT:
-    // The Driver must use a vehicle registered under their own ID.
-    //
-    // The firstRider parameter is kept because the current Ride
-    // constructor requires a first passenger.
-
-    public Ride createRide(
+    public synchronized Ride createRide(
+            Rider firstRider,
             Driver driver,
             Vehicle vehicle,
-            Rider firstRider,
             String startLocation,
             String destination,
-            double totalDistance
-    ) throws VehicleNotAvailableException,
-            BookingException,
-            DataStorageException
-    {
+            double totalDistance)
+            throws BookingException, DataStorageException {
 
-        // Check Driver.
-        if (driver == null)
-        {
+        if (firstRider == null || driver == null || vehicle == null) {
             throw new BookingException(
-                    "Driver cannot be empty."
+                    "Rider, driver and vehicle are required."
             );
         }
 
+        if (startLocation == null || startLocation.isBlank() ||
+                destination == null || destination.isBlank()) {
 
-        // Check vehicle.
-        if (vehicle == null)
-        {
-            throw new VehicleNotAvailableException(
-                    "Vehicle cannot be empty."
-            );
-        }
-
-
-        // Check first passenger.
-        if (firstRider == null)
-        {
             throw new BookingException(
-                    "First passenger cannot be empty."
+                    "Starting location and destination are required."
             );
         }
 
+        checkNoSeparator(startLocation, destination);
 
-        // Check vehicle ownership.
-        if (vehicle.getOwnerDriverID() != driver.getId())
-        {
-            throw new BookingException(
-                    "You can only use your own registered vehicle."
-            );
-        }
-
-
-        // If this service is connected to VehicleService,
-        // verify the actual registered vehicle as well.
-        if (vehicleService != null)
-        {
-
-            Vehicle registeredVehicle =
-                    vehicleService.findVehicle(
-                            vehicle.getVehicleId()
-                    );
-
-
-            if (registeredVehicle.getOwnerDriverID() != driver.getId())
-            {
-                throw new BookingException(
-                        "This vehicle does not belong to you."
-                );
-            }
-
-
-            // Use the actual vehicle stored in VehicleService.
-            vehicle = registeredVehicle;
-        }
-
-
-        // Check vehicle availability.
-        if (!vehicle.isAvailable())
-        {
-            throw new VehicleNotAvailableException(
-                    "This vehicle is currently unavailable."
-            );
-        }
-
-
-        // A ride must be at least 1 km.
         if (!Double.isFinite(totalDistance) ||
-                totalDistance < MIN_TRIP_KM)
-        {
+                totalDistance < MIN_TRIP_KM) {
+
             throw new BookingException(
                     "Total ride distance must be at least 1 km."
             );
         }
 
+        // Make sure the selected vehicle belongs to this driver
+        if (vehicle.getOwnerDriverID() != driver.getId()) {
 
-        // A Driver cannot have two active rides at once.
-        if (driverIsBusy(driver))
-        {
             throw new BookingException(
-                    "Driver already has an active ride."
+                    "This vehicle does not belong to the selected driver."
             );
         }
 
+        // Driver must have marked the vehicle available
+        if (!vehicle.isAvailable()) {
 
-        checkNoSeparator(startLocation);
-        checkNoSeparator(destination);
+            throw new BookingException(
+                    "This driver's vehicle is not available."
+            );
+        }
 
+        // Driver cannot have another scheduled or ongoing ride
+        if (driverIsBusy(driver)) {
+
+            throw new BookingException(
+                    "This driver already has an active ride."
+            );
+        }
 
         Ride ride;
 
-        try
-        {
+        try {
+
             ride = new Ride(
                     nextRideID,
                     driver,
@@ -241,37 +148,45 @@ public class RideService
                     destination,
                     totalDistance
             );
-        }
-        catch (IllegalArgumentException | IllegalStateException e)
-        {
+
+        } catch (IllegalArgumentException | IllegalStateException e) {
+
             throw new BookingException(e.getMessage());
         }
 
-
-        // IDs go up only when the ride was created successfully.
-        nextRideID++;
-        nextBookingID++;
-
-
+        // Add the ride and save it
         rideList.add(ride);
 
-        saveRide(ride);
+        try {
+
+            saveRide(ride);
+
+        } catch (DataStorageException e) {
+
+            rideList.remove(ride);
+            vehicle.setAvailable(true);
+
+            throw e;
+        }
+
+        // Increase IDs only after successful saving
+        nextRideID++;
+        nextBookingID++;
 
         return ride;
     }
 
 
-    // --------------------------------------------------
-    // FINDING RIDES
-    // --------------------------------------------------
+    // =====================================================
+    // 2. FINDING RIDES
+    // =====================================================
 
-    public Ride findRide(int rideID) throws RideNotFoundException
-    {
+    public synchronized Ride findRide(int rideID)
+            throws RideNotFoundException {
 
-        for (Ride ride : rideList)
-        {
-            if (ride.getRideID() == rideID)
-            {
+        for (Ride ride : rideList) {
+
+            if (ride.getRideID() == rideID) {
                 return ride;
             }
         }
@@ -282,23 +197,22 @@ public class RideService
     }
 
 
-    // Returns a copy so other classes cannot change the original list.
-    public ArrayList<Ride> getAllRides()
-    {
+    public synchronized ArrayList<Ride> getAllRides() {
+
         return new ArrayList<>(rideList);
     }
 
 
-    // Returns rides that passengers can still join.
-    public ArrayList<Ride> getScheduledRides()
-    {
+    // Scheduled rides
+    public synchronized ArrayList<Ride> getScheduledRides() {
 
         ArrayList<Ride> result = new ArrayList<>();
 
-        for (Ride ride : rideList)
-        {
-            if (ride.getRideStatus() == Ride.statusOfRide.schedule)
-            {
+        for (Ride ride : rideList) {
+
+            if (ride.getRideStatus() ==
+                    Ride.statusOfRide.schedule) {
+
                 result.add(ride);
             }
         }
@@ -307,23 +221,21 @@ public class RideService
     }
 
 
-    // Returns rides created by a particular Driver.
-    public ArrayList<Ride> getRidesByDriver(int driverID)
-    {
-
-        if (driverID <= 0)
-        {
-            throw new IllegalArgumentException(
-                    "Driver ID must be positive."
-            );
-        }
+    // Rides that are still accepting passengers
+    // This includes scheduled and ongoing rides.
+    public synchronized ArrayList<Ride> getAvailableRides() {
 
         ArrayList<Ride> result = new ArrayList<>();
 
-        for (Ride ride : rideList)
-        {
-            if (ride.getDriver().getId() == driverID)
-            {
+        for (Ride ride : rideList) {
+
+            boolean canJoin =
+                    ride.getRideStatus() ==
+                            Ride.statusOfRide.schedule ||
+                            ride.getRideStatus() ==
+                                    Ride.statusOfRide.ongoing;
+
+            if (canJoin && ride.hasAvailableSeats()) {
                 result.add(ride);
             }
         }
@@ -332,45 +244,91 @@ public class RideService
     }
 
 
-    // --------------------------------------------------
-    // JOINING A RIDE
-    // --------------------------------------------------
+    // Rides belonging to a particular driver
+    public synchronized ArrayList<Ride> getRidesByDriver(Driver driver) {
 
-    // Another passenger asks to join.
-    // Everyone travels to the same destination.
+        ArrayList<Ride> result = new ArrayList<>();
 
-    public RideBooking requestToJoinRide(
+        if (driver == null) {
+            return result;
+        }
+
+        for (Ride ride : rideList) {
+
+            if (ride.getDriver().getId() == driver.getId()) {
+                result.add(ride);
+            }
+        }
+
+        return result;
+    }
+
+
+    // Rides in which a particular rider has booked
+    public synchronized ArrayList<Ride> getRidesByRider(Rider rider) {
+
+        ArrayList<Ride> result = new ArrayList<>();
+
+        if (rider == null) {
+            return result;
+        }
+
+        for (Ride ride : rideList) {
+
+            for (RideBooking booking : ride.getBookingList()) {
+
+                if (booking.getPassenger().getId() == rider.getId()) {
+
+                    result.add(ride);
+                    break;
+                }
+            }
+        }
+
+        return result;
+    }
+
+
+    // =====================================================
+    // 3. ANOTHER RIDER REQUESTS TO JOIN
+    // =====================================================
+
+    public synchronized RideBooking requestToJoinRide(
             int rideID,
             Rider passenger,
-            String pickLocation
-    ) throws RideNotFoundException,
+            String pickLocation,
+            double pickDistance)
+            throws RideNotFoundException,
             BookingException,
-            DataStorageException
-    {
-
-        if (passenger == null)
-        {
-            throw new BookingException(
-                    "Passenger cannot be empty."
-            );
-        }
-
+            DataStorageException {
 
         Ride ride = findRide(rideID);
 
+        if (passenger == null) {
+            throw new BookingException("Passenger cannot be null.");
+        }
+
+        if (pickLocation == null || pickLocation.isBlank()) {
+            throw new BookingException(
+                    "Pickup location cannot be empty."
+            );
+        }
+
         checkNoSeparator(pickLocation);
 
+        if (!Double.isFinite(pickDistance)) {
+            throw new BookingException(
+                    "Pickup distance must be a valid number."
+            );
+        }
 
-        double pickDistance =
-                generatePickDistance(ride.getTotalDistance());
-
+        // The destination is copied from the first rider's destination.
+        // The second passenger does not choose another destination.
 
         RideBooking booking;
 
-        try
-        {
-            // Drop-off is copied from the ride.
-            // Ride checks that it is exactly the same.
+        try {
+
             booking = new RideBooking(
                     nextBookingID,
                     passenger,
@@ -379,60 +337,44 @@ public class RideService
                     pickDistance,
                     ride.getTotalDistance()
             );
-        }
-        catch (IllegalArgumentException | IllegalStateException e)
-        {
+
+            // Ride checks route position, progress and capacity
+            ride.addBooking(booking);
+
+        } catch (IllegalArgumentException | IllegalStateException e) {
+
             throw new BookingException(e.getMessage());
         }
 
+        // Save before increasing the ID
+        try {
 
-        // Checks status, route, driver, duplicates and seats.
-        ride.addBooking(booking);
+            saveRide(ride);
 
+        } catch (DataStorageException e) {
+
+            ride.removePendingBooking(nextBookingID);
+
+            throw e;
+        }
 
         nextBookingID++;
-
-        saveRide(ride);
 
         return booking;
     }
 
 
-    // Simulates where along the route the passenger joins.
-    // Always at least 1 km before the destination.
+    // =====================================================
+    // 4. FIRST RIDER APPROVES OR REJECTS
+    // =====================================================
 
-    public double generatePickDistance(double totalDistance)
-    {
-
-        double latest = totalDistance - MIN_TRIP_KM;
-
-
-        // Short route: join at the start.
-        if (latest <= 0)
-        {
-            return 0;
-        }
-
-
-        double pickDistance =
-                random.nextDouble() * latest;
-
-        return floorToOneDecimal(pickDistance);
-    }
-
-
-    // --------------------------------------------------
-    // APPROVE / REJECT BOOKINGS
-    // --------------------------------------------------
-
-    public void approveBooking(
+    public synchronized void approveBooking(
             int rideID,
             int bookingID,
-            Rider approver
-    ) throws RideNotFoundException,
+            Rider approver)
+            throws RideNotFoundException,
             BookingException,
-            DataStorageException
-    {
+            DataStorageException {
 
         Ride ride = findRide(rideID);
 
@@ -442,14 +384,13 @@ public class RideService
     }
 
 
-    public void rejectBooking(
+    public synchronized void rejectBooking(
             int rideID,
             int bookingID,
-            Rider approver
-    ) throws RideNotFoundException,
+            Rider approver)
+            throws RideNotFoundException,
             BookingException,
-            DataStorageException
-    {
+            DataStorageException {
 
         Ride ride = findRide(rideID);
 
@@ -459,17 +400,20 @@ public class RideService
     }
 
 
-    // --------------------------------------------------
-    // START / COMPLETE / CANCEL
-    // --------------------------------------------------
+    // =====================================================
+    // 5. DRIVER STARTS THE RIDE
+    // =====================================================
 
-    public void startRide(int rideID)
+    public synchronized void startRide(
+            int rideID,
+            Driver driver)
             throws RideNotFoundException,
             BookingException,
-            DataStorageException
-    {
+            DataStorageException {
 
         Ride ride = findRide(rideID);
+
+        checkCorrectDriver(ride, driver);
 
         ride.startRide();
 
@@ -477,13 +421,42 @@ public class RideService
     }
 
 
-    public void completeRide(int rideID)
+    // =====================================================
+    // 6. DRIVER UPDATES TRAVELLED DISTANCE
+    // =====================================================
+
+    public synchronized void updateRideProgress(
+            int rideID,
+            Driver driver,
+            double travelledDistance)
             throws RideNotFoundException,
             BookingException,
-            DataStorageException
-    {
+            DataStorageException {
 
         Ride ride = findRide(rideID);
+
+        checkCorrectDriver(ride, driver);
+
+        ride.updateCurrentDistance(travelledDistance);
+
+        saveRide(ride);
+    }
+
+
+    // =====================================================
+    // 7. DRIVER COMPLETES THE RIDE
+    // =====================================================
+
+    public synchronized void completeRide(
+            int rideID,
+            Driver driver)
+            throws RideNotFoundException,
+            BookingException,
+            DataStorageException {
+
+        Ride ride = findRide(rideID);
+
+        checkCorrectDriver(ride, driver);
 
         ride.completeRide();
 
@@ -491,13 +464,20 @@ public class RideService
     }
 
 
-    public void cancelRide(int rideID)
+    // =====================================================
+    // 8. DRIVER CANCELS THE RIDE
+    // =====================================================
+
+    public synchronized void cancelRide(
+            int rideID,
+            Driver driver)
             throws RideNotFoundException,
             BookingException,
-            DataStorageException
-    {
+            DataStorageException {
 
         Ride ride = findRide(rideID);
+
+        checkCorrectDriver(ride, driver);
 
         ride.cancelRide();
 
@@ -505,152 +485,125 @@ public class RideService
     }
 
 
-    // --------------------------------------------------
-    // FARE CALCULATION
-    // --------------------------------------------------
+    // =====================================================
+    // 9. FARE CALCULATION
+    // =====================================================
 
-    // Fare for one passenger:
-    //
-    // - The base fare is split equally between everyone who rode.
-    // - The route is cut at every pickup point.
-    // - Each part's cost is split between the passengers in the car.
-    //
-    // Example:
-    // A rides 0-10 km.
-    // B joins at 4 km.
-    // From 0 to 4 A pays alone.
-    // From 4 to 10 they share.
-
-    public double calculateFare(
+    public synchronized double calculateFare(
             int rideID,
-            int bookingID
-    ) throws RideNotFoundException,
-            BookingException
-    {
+            int bookingID)
+            throws RideNotFoundException, BookingException {
 
         Ride ride = findRide(rideID);
 
+        if (ride.getRideStatus() == Ride.statusOfRide.schedule) {
 
-        // Fare only after the ride has started.
-        if (ride.getRideStatus() == Ride.statusOfRide.schedule)
-        {
             throw new BookingException(
-                    "Fare can only be calculated after the ride starts."
+                    "Fare cannot be calculated before the ride starts."
             );
         }
 
+        ArrayList<RideBooking> passengers = new ArrayList<>();
 
-        // Passengers who were really in the car.
-        ArrayList<RideBooking> riders = new ArrayList<>();
+        RideBooking selectedBooking = null;
 
-        RideBooking booking = null;
+        // Get only passengers who actually rode
+        for (RideBooking booking : ride.getBookingList()) {
 
+            if (isRiding(booking)) {
 
-        for (RideBooking b : ride.getBookingList())
-        {
-            if (isRiding(b))
-            {
-                riders.add(b);
+                passengers.add(booking);
 
-                if (b.getBookingID() == bookingID)
-                {
-                    booking = b;
+                if (booking.getBookingID() == bookingID) {
+                    selectedBooking = booking;
                 }
             }
         }
 
+        if (selectedBooking == null) {
 
-        if (booking == null)
-        {
             throw new BookingException(
-                    "Fare only for confirmed or completed bookings of this ride."
+                    "This booking does not belong to a confirmed passenger."
             );
         }
 
-
         Vehicle vehicle = ride.getVehicle();
 
+        // -----------------------------------------
+        // 1. Split base fare among actual passengers
+        // -----------------------------------------
 
-        // 1. Share of the base fare.
-        double fare = vehicle.getBaseFare() / riders.size();
+        double fare = vehicle.getBaseFare() / passengers.size();
 
 
-        // 2. Points where the number of passengers changes,
-        // from this passenger's pickup to the end.
+        // -----------------------------------------
+        // 2. Find the route positions
+        // -----------------------------------------
 
         ArrayList<Double> points = new ArrayList<>();
 
-        points.add(booking.get_pick_Distance());
+        points.add(selectedBooking.get_pick_Distance());
         points.add(ride.getTotalDistance());
 
+        for (RideBooking other : passengers) {
 
-        for (RideBooking other : riders)
-        {
-            if (other.get_pick_Distance() >
-                    booking.get_pick_Distance())
-            {
-                points.add(other.get_pick_Distance());
+            double otherPickup = other.get_pick_Distance();
+
+            if (otherPickup > selectedBooking.get_pick_Distance() &&
+                    otherPickup < ride.getTotalDistance()) {
+
+                points.add(otherPickup);
             }
         }
-
 
         Collections.sort(points);
 
 
-        // 3. Go part by part and split the cost of each part.
-        for (int i = 0; i < points.size() - 1; i++)
-        {
+        // -----------------------------------------
+        // 3. Calculate the cost of each section
+        // -----------------------------------------
+
+        for (int i = 0; i < points.size() - 1; i++) {
 
             double from = points.get(i);
             double to = points.get(i + 1);
 
-
-            if (to <= from)
-            {
+            if (to <= from) {
                 continue;
             }
 
+            int passengersOnBoard = 0;
 
-            // Everyone who joined at or before "from"
-            // is in the car. All go to the end.
+            for (RideBooking other : passengers) {
 
-            int onBoard = 0;
-
-            for (RideBooking other : riders)
-            {
-                if (other.get_pick_Distance() <= from)
-                {
-                    onBoard++;
+                if (other.get_pick_Distance() <= from) {
+                    passengersOnBoard++;
                 }
             }
 
+            if (passengersOnBoard > 0) {
 
-            double partCost =
-                    vehicle.calculateDistanceFare(to - from);
+                double sectionCost =
+                        vehicle.calculateDistanceFare(to - from);
 
-            fare += partCost / onBoard;
+                fare += sectionCost / passengersOnBoard;
+            }
         }
 
-
+        // Round to two decimal places
         return Math.round(fare * 100.0) / 100.0;
     }
 
 
-    // --------------------------------------------------
-    // SAVING
-    // --------------------------------------------------
+    // =====================================================
+    // 10. SAVING
+    // =====================================================
 
-    // Writes the ride and all its bookings.
-    // Adds new lines and updates old ones.
+    private void saveRide(Ride ride) throws DataStorageException {
 
-    private void saveRide(Ride ride) throws DataStorageException
-    {
-
-        if (dataManager == null)
-        {
+        if (dataManager == null) {
             return;
         }
-
 
         saveRecord(
                 RIDES_FILE,
@@ -658,9 +611,8 @@ public class RideService
                 rideToRecord(ride)
         );
 
+        for (RideBooking booking : ride.getBookingList()) {
 
-        for (RideBooking booking : ride.getBookingList())
-        {
             saveRecord(
                     BOOKINGS_FILE,
                     booking.getBookingID(),
@@ -673,95 +625,107 @@ public class RideService
     private void saveRecord(
             String fileName,
             int id,
-            String record
-    ) throws DataStorageException
-    {
+            String record)
+            throws DataStorageException {
 
         String recordID = String.valueOf(id);
 
+        if (dataManager.findRecord(fileName, recordID) == null) {
 
-        if (dataManager.findRecord(fileName, recordID) == null)
-        {
             dataManager.addRecord(fileName, record);
-        }
-        else
-        {
+
+        } else {
+
             dataManager.updateRecord(fileName, recordID, record);
         }
     }
 
 
-    private String rideToRecord(Ride ride)
-    {
+    // New rides.txt format:
+    // ID|driverID|vehicleID|firstRiderID|firstBookingID|
+    // start|destination|distance|status|currentDistance
 
-        // The first booking is always the first one in the list.
-        // Ride's constructor adds it.
+    private String rideToRecord(Ride ride) {
 
         int firstBookingID =
                 ride.getBookingList().get(0).getBookingID();
 
-
-        return ride.getRideID()
-                + "|" + ride.getDriver().getId()
-                + "|" + ride.getVehicle().getVehicleId()
-                + "|" + ride.getFirstRider().getId()
-                + "|" + firstBookingID
-                + "|" + ride.get_start_location()
-                + "|" + ride.getDestination()
-                + "|" + ride.getTotalDistance()
-                + "|" + ride.getRideStatus().name();
+        return ride.getRideID() + "|" +
+                ride.getDriver().getId() + "|" +
+                ride.getVehicle().getVehicleId() + "|" +
+                ride.getFirstRider().getId() + "|" +
+                firstBookingID + "|" +
+                ride.get_start_location() + "|" +
+                ride.getDestination() + "|" +
+                ride.getTotalDistance() + "|" +
+                ride.getRideStatus().name() + "|" +
+                ride.getCurrentDistance();
     }
 
+
+    // booking.txt format stays the same:
+    // ID|rideID|riderID|pickLocation|pickDistance|status
 
     private String bookingToRecord(
             Ride ride,
-            RideBooking booking
-    )
-    {
+            RideBooking booking) {
 
-        return booking.getBookingID()
-                + "|" + ride.getRideID()
-                + "|" + booking.getPassenger().getId()
-                + "|" + booking.get_pick_location()
-                + "|" + booking.get_pick_Distance()
-                + "|" + booking.getStatus().name();
+        return booking.getBookingID() + "|" +
+                ride.getRideID() + "|" +
+                booking.getPassenger().getId() + "|" +
+                booking.get_pick_location() + "|" +
+                booking.get_pick_Distance() + "|" +
+                booking.getStatus().name();
     }
 
 
-    // --------------------------------------------------
-    // LOADING
-    // --------------------------------------------------
+    // =====================================================
+    // 11. LOADING
+    // =====================================================
 
-    // Rebuilds every saved ride by replaying it with Ride's own methods:
-    //
-    // - Create the ride.
-    // - Add each booking.
-    // - Approve/reject it as saved.
-    // - Start/complete/cancel the ride as saved.
-    //
-    // So all of Ride's rules are still checked.
-
-    private void loadRides() throws DataStorageException
-    {
+    private void loadRides() throws DataStorageException {
 
         ArrayList<String> bookingLines =
                 dataManager.readRecords(BOOKINGS_FILE);
 
         int maxBookingID = 0;
 
+        // Find the highest existing booking ID
+        for (String line : bookingLines) {
 
-        for (String line : dataManager.readRecords(RIDES_FILE))
-        {
+            String[] b = split(line, 6, BOOKINGS_FILE);
 
-            String[] p = split(line, 9, RIDES_FILE);
+            try {
+
+                int id = Integer.parseInt(b[0].trim());
+
+                maxBookingID = Math.max(maxBookingID, id);
+
+            } catch (NumberFormatException e) {
+
+                throw new DataStorageException(
+                        "Invalid booking ID in booking.txt: " + line
+                );
+            }
+        }
 
 
-            try
-            {
+        for (String line : dataManager.readRecords(RIDES_FILE)) {
 
-                int rideID =
-                        Integer.parseInt(p[0].trim());
+            String[] p = line.split("\\|", -1);
 
+            // Old format: 9 fields
+            // New format: 10 fields
+            if (p.length != 9 && p.length != 10) {
+
+                throw new DataStorageException(
+                        "Invalid ride record: " + line
+                );
+            }
+
+            try {
+
+                int rideID = Integer.parseInt(p[0].trim());
 
                 Driver driver = toDriver(
                         authService.findUserById(
@@ -769,12 +733,9 @@ public class RideService
                         )
                 );
 
-
-                Vehicle vehicle =
-                        vehicleService.findVehicle(
-                                Integer.parseInt(p[2].trim())
-                        );
-
+                Vehicle vehicle = vehicleService.findVehicle(
+                        Integer.parseInt(p[2].trim())
+                );
 
                 Rider firstRider = toRider(
                         authService.findUserById(
@@ -782,28 +743,25 @@ public class RideService
                         )
                 );
 
-
                 int firstBookingID =
                         Integer.parseInt(p[4].trim());
-
 
                 double distance =
                         Double.parseDouble(p[7].trim());
 
-
-                Ride.statusOfRide status =
+                Ride.statusOfRide savedStatus =
                         Ride.statusOfRide.valueOf(p[8].trim());
 
+                // Old records have no saved driver progress
+                double savedCurrentDistance = 0;
 
-                // Verify saved vehicle ownership.
-                if (vehicle.getOwnerDriverID() != driver.getId())
-                {
-                    throw new IllegalArgumentException(
-                            "Vehicle does not belong to the saved Driver."
-                    );
+                if (p.length == 10) {
+                    savedCurrentDistance =
+                            Double.parseDouble(p[9].trim());
                 }
 
 
+                // Rebuild the ride
                 Ride ride = new Ride(
                         rideID,
                         driver,
@@ -816,28 +774,23 @@ public class RideService
                 );
 
 
-                maxBookingID =
-                        Math.max(maxBookingID, firstBookingID);
-
-
-                // The other bookings of this ride.
-                for (String bookingLine : bookingLines)
-                {
+                // Rebuild all other passenger bookings
+                for (String bookingLine : bookingLines) {
 
                     String[] b =
                             split(bookingLine, 6, BOOKINGS_FILE);
 
-
                     int bookingID =
                             Integer.parseInt(b[0].trim());
 
+                    int savedRideID =
+                            Integer.parseInt(b[1].trim());
 
-                    if (Integer.parseInt(b[1].trim()) != rideID ||
-                            bookingID == firstBookingID)
-                    {
+                    if (savedRideID != rideID ||
+                            bookingID == firstBookingID) {
+
                         continue;
                     }
-
 
                     Rider passenger = toRider(
                             authService.findUserById(
@@ -845,113 +798,111 @@ public class RideService
                             )
                     );
 
+                    String pickLocation = b[3];
 
-                    RideBooking.StatusOfBooking saved =
+                    double pickDistance =
+                            Double.parseDouble(b[4].trim());
+
+                    RideBooking.StatusOfBooking savedBookingStatus =
                             RideBooking.StatusOfBooking.valueOf(
                                     b[5].trim()
                             );
 
 
-                    ride.addBooking(
-                            new RideBooking(
-                                    bookingID,
-                                    passenger,
-                                    b[3],
-                                    ride.getDestination(),
-                                    Double.parseDouble(b[4].trim()),
-                                    distance
-                            )
+                    RideBooking booking = new RideBooking(
+                            bookingID,
+                            passenger,
+                            pickLocation,
+                            ride.getDestination(),
+                            pickDistance,
+                            distance
                     );
 
+                    ride.addBooking(booking);
 
-                    if (saved == RideBooking.StatusOfBooking.confirm ||
-                            saved == RideBooking.StatusOfBooking.complete)
-                    {
-                        ride.approveBooking(
-                                bookingID,
-                                firstRider
-                        );
+
+                    if (savedBookingStatus ==
+                            RideBooking.StatusOfBooking.confirm ||
+                            savedBookingStatus ==
+                                    RideBooking.StatusOfBooking.complete) {
+
+                        ride.approveBooking(bookingID, firstRider);
+
+                    } else if (savedBookingStatus ==
+                            RideBooking.StatusOfBooking.cancel) {
+
+                        ride.rejectBooking(bookingID, firstRider);
                     }
-
-                    else if (saved == RideBooking.StatusOfBooking.cancel)
-                    {
-                        ride.rejectBooking(
-                                bookingID,
-                                firstRider
-                        );
-                    }
-
-
-                    maxBookingID =
-                            Math.max(maxBookingID, bookingID);
                 }
 
 
-                // Bring the ride to its saved status.
-                if (status == Ride.statusOfRide.ongoing ||
-                        status == Ride.statusOfRide.complete)
-                {
+                // Restore ride status and driver progress
+
+                if (savedStatus == Ride.statusOfRide.ongoing ||
+                        savedStatus == Ride.statusOfRide.complete) {
+
                     ride.startRide();
                 }
 
+                if (savedStatus == Ride.statusOfRide.ongoing &&
+                        savedCurrentDistance > 0) {
 
-                if (status == Ride.statusOfRide.complete)
-                {
+                    ride.updateCurrentDistance(
+                            savedCurrentDistance
+                    );
+                }
+
+                if (savedStatus == Ride.statusOfRide.complete) {
+
+                    ride.updateCurrentDistance(distance);
+
                     ride.completeRide();
                 }
 
+                if (savedStatus == Ride.statusOfRide.cancel) {
 
-                if (status == Ride.statusOfRide.cancel)
-                {
                     ride.cancelRide();
                 }
 
 
                 rideList.add(ride);
 
-                nextRideID =
-                        Math.max(nextRideID, rideID + 1);
+                nextRideID = Math.max(
+                        nextRideID,
+                        rideID + 1
+                );
 
-            }
-            catch (UserNotFoundException |
-                   VehicleNotAvailableException |
-                   BookingException |
-                   IllegalArgumentException |
-                   IllegalStateException e)
-            {
+            } catch (UserNotFoundException |
+                     VehicleNotAvailableException |
+                     BookingException |
+                     IllegalArgumentException |
+                     IllegalStateException e) {
 
                 throw new DataStorageException(
-                        "Bad ride in rides.txt ("
-                                + e.getMessage()
-                                + "): "
-                                + line
+                        "Could not load ride record: " +
+                                e.getMessage() + " | " + line
                 );
             }
         }
 
-
-        nextBookingID =
-                Math.max(nextBookingID, maxBookingID + 1);
+        nextBookingID = maxBookingID + 1;
     }
 
 
-    // --------------------------------------------------
-    // SMALL HELPERS
-    // --------------------------------------------------
+    // =====================================================
+    // 12. HELPERS
+    // =====================================================
 
     private String[] split(
             String line,
-            int size,
-            String fileName
-    ) throws DataStorageException
-    {
+            int expectedSize,
+            String fileName)
+            throws DataStorageException {
 
-        // -1 keeps empty parts, so a broken line is noticed.
         String[] parts = line.split("\\|", -1);
 
+        if (parts.length != expectedSize) {
 
-        if (parts.length != size)
-        {
             throw new DataStorageException(
                     "Broken line in " + fileName + ": " + line
             );
@@ -961,13 +912,12 @@ public class RideService
     }
 
 
-    private Driver toDriver(User user)
-    {
+    private Driver toDriver(User user) {
 
-        if (!(user instanceof Driver))
-        {
+        if (!(user instanceof Driver)) {
+
             throw new IllegalArgumentException(
-                    "User " + user.getId() + " is not a Driver."
+                    "User " + user.getId() + " is not a driver."
             );
         }
 
@@ -975,13 +925,12 @@ public class RideService
     }
 
 
-    private Rider toRider(User user)
-    {
+    private Rider toRider(User user) {
 
-        if (!(user instanceof Rider))
-        {
+        if (!(user instanceof Rider)) {
+
             throw new IllegalArgumentException(
-                    "User " + user.getId() + " is not a Rider."
+                    "User " + user.getId() + " is not a rider."
             );
         }
 
@@ -989,27 +938,19 @@ public class RideService
     }
 
 
-    // Checks whether a Driver already has an active ride.
-    private boolean driverIsBusy(Driver driver)
-    {
+    private boolean driverIsBusy(Driver driver) {
 
-        if (driver == null)
-        {
-            return false;
-        }
-
-
-        for (Ride ride : rideList)
-        {
+        for (Ride ride : rideList) {
 
             boolean active =
-                    ride.getRideStatus() == Ride.statusOfRide.schedule ||
-                            ride.getRideStatus() == Ride.statusOfRide.ongoing;
-
+                    ride.getRideStatus() ==
+                            Ride.statusOfRide.schedule ||
+                            ride.getRideStatus() ==
+                                    Ride.statusOfRide.ongoing;
 
             if (active &&
-                    ride.getDriver().getId() == driver.getId())
-            {
+                    ride.getDriver().getId() == driver.getId()) {
+
                 return true;
             }
         }
@@ -1018,36 +959,40 @@ public class RideService
     }
 
 
-    // A passenger rode if their booking was confirmed or completed.
-    private boolean isRiding(RideBooking booking)
-    {
+    private void checkCorrectDriver(Ride ride, Driver driver)
+            throws BookingException {
+
+        if (driver == null ||
+                ride.getDriver().getId() != driver.getId()) {
+
+            throw new BookingException(
+                    "Only the assigned driver can perform this action."
+            );
+        }
+    }
+
+
+    // Only confirmed or completed passengers actually rode
+    private boolean isRiding(RideBooking booking) {
 
         return booking.getStatus() ==
                 RideBooking.StatusOfBooking.confirm ||
-
                 booking.getStatus() ==
                         RideBooking.StatusOfBooking.complete;
     }
 
 
-    // Always rounds down, so a joining passenger travels at least 1 km.
-    private double floorToOneDecimal(double value)
-    {
-        return Math.floor(value * 10.0) / 10.0;
-    }
+    private void checkNoSeparator(String... values)
+            throws BookingException {
 
+        for (String value : values) {
 
-    // | separates the values in the file,
-    // so it cannot be inside a value.
-    private void checkNoSeparator(String value) throws BookingException
-    {
+            if (value != null && value.contains("|")) {
 
-        if (value != null && value.contains("|"))
-        {
-            throw new BookingException(
-                    "The | character is not allowed."
-            );
+                throw new BookingException(
+                        "The | character is not allowed."
+                );
+            }
         }
     }
-
 }
