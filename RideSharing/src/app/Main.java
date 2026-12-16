@@ -763,24 +763,30 @@ public class Main {
     // RIDER JOINS AN EXISTING RIDE
     // =====================================================
 
+    // =====================================================
+// RIDER JOINS AN EXISTING RIDE
+// =====================================================
+
     private void riderJoinRide(Rider rider) {
 
         try {
 
+            // Get rides that still have available seats
             ArrayList<Ride> rides =
                     rideService.getAvailableRides();
 
             if (rides.isEmpty()) {
 
-                showMessage("No rides are currently available.");
+                showMessage("No rides are currently available to join.");
 
                 return;
             }
 
 
+            // Display available rides
             Object selected = JOptionPane.showInputDialog(
                     null,
-                    "Select a ride:",
+                    "Select a ride to join:",
                     "Available Rides",
                     JOptionPane.QUESTION_MESSAGE,
                     null,
@@ -795,47 +801,49 @@ public class Main {
             Ride ride = (Ride) selected;
 
 
-            String pickup = askInput("Enter your pickup location:");
-
-            if (pickup == null) {
-                return;
-            }
-
-
-            String distanceText = askInput(
-                    "Enter your pickup distance from the original starting point (KM).\n\n" +
-                            "Start: " + ride.get_start_location() + "\n" +
-                            "Destination: " + ride.getDestination() + "\n" +
-                            "Total distance: " + ride.getTotalDistance() + " KM\n" +
-                            "Driver has travelled: " +
-                            ride.getCurrentDistance() + " KM"
+            // Passenger enters only their pickup location
+            String pickupLocation = askInput(
+                    "Enter your pickup location:"
             );
 
-            if (distanceText == null) {
+            if (pickupLocation == null) {
                 return;
             }
 
-            double pickupDistance =
-                    Double.parseDouble(distanceText);
 
-
+            // System randomly generates the pickup distance
             RideBooking booking = rideService.requestToJoinRide(
                     ride.getRideID(),
                     rider,
-                    pickup,
-                    pickupDistance
+                    pickupLocation
             );
 
 
+            // Display the generated booking information
             showMessage(
-                    "Join request submitted!\n\n" +
-                            "Booking ID: " + booking.getBookingID() + "\n" +
-                            "Pickup: " + booking.get_pick_location() + "\n" +
-                            "Destination: " + booking.get_drop_location() + "\n" +
-                            "Pickup position: " +
+                    "Join request submitted successfully!\n\n" +
+
+                            "Ride ID: " + ride.getRideID() + "\n" +
+                            "Booking ID: " + booking.getBookingID() + "\n\n" +
+
+                            "Pickup location: " +
+                            booking.get_pick_location() + "\n" +
+
+                            "Generated pickup position: " +
                             booking.get_pick_Distance() + " KM\n" +
-                            "Status: " + booking.getStatus() + "\n\n" +
-                            "Waiting for first rider approval."
+
+                            "Destination: " +
+                            booking.get_drop_location() + "\n" +
+
+                            "Total route distance: " +
+                            ride.getTotalDistance() + " KM\n" +
+
+                            "Your travelling distance: " +
+                            booking.getTravelDistance() + " KM\n\n" +
+
+                            "Booking status: " + booking.getStatus() + "\n\n" +
+
+                            "Waiting for the first rider's approval."
             );
 
         } catch (Exception e) {

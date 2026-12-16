@@ -161,6 +161,27 @@ public class Ride {
             );
         }
 
+        double lastPickupDistance = 0;
+
+        for (RideBooking existing : bookingList) {
+
+            if (existing.getStatus() !=
+                    RideBooking.StatusOfBooking.cancel) {
+
+                lastPickupDistance = Math.max(
+                        lastPickupDistance,
+                        existing.get_pick_Distance()
+                );
+            }
+        }
+
+        if (pickupDistance <= lastPickupDistance) {
+
+            throw new BookingException(
+                    "New passenger must join after the previous pickup position."
+            );
+        }
+
         // Passenger must have at least 1 km of journey remaining
         if (totalDistance - pickupDistance < 1.0) {
 

@@ -1,1 +1,2 @@
 1|2|1|1|1|nsu|aiub|3.0|complete|3.0
+2|2|1|3|3|aiub|nsu|12.0|complete|12.0

@@ -10,6 +10,8 @@ import app.userTypes.User;
 import app.vehicleTypes.Vehicle;
 import app.persistance.DataManager;
 
+import java.util.Random;
+
 import app.exceptions.BookingException;
 import app.exceptions.DataStorageException;
 import app.exceptions.RideNotFoundException;
@@ -37,6 +39,7 @@ public class RideService {
     private AuthService authService;
     private VehicleService vehicleService;
 
+    private Random random = new Random();
 
     // Memory-only constructor
     public RideService() {
@@ -296,34 +299,17 @@ public class RideService {
     public synchronized RideBooking requestToJoinRide(
             int rideID,
             Rider passenger,
-            String pickLocation,
-            double pickDistance)
+            String pickLocation)
             throws RideNotFoundException,
             BookingException,
             DataStorageException {
 
         Ride ride = findRide(rideID);
 
-        if (passenger == null) {
-            throw new BookingException("Passenger cannot be null.");
-        }
-
-        if (pickLocation == null || pickLocation.isBlank()) {
-            throw new BookingException(
-                    "Pickup location cannot be empty."
-            );
-        }
-
         checkNoSeparator(pickLocation);
 
-        if (!Double.isFinite(pickDistance)) {
-            throw new BookingException(
-                    "Pickup distance must be a valid number."
-            );
-        }
-
-        // The destination is copied from the first rider's destination.
-        // The second passenger does not choose another destination.
+        // Generate a random pickup position along the original route
+        double pickDistance = generatePickDistance(ride);
 
         RideBooking booking;
 
@@ -338,7 +324,6 @@ public class RideService {
                     ride.getTotalDistance()
             );
 
-            // Ride checks route position, progress and capacity
             ride.addBooking(booking);
 
         } catch (IllegalArgumentException | IllegalStateException e) {
@@ -346,7 +331,6 @@ public class RideService {
             throw new BookingException(e.getMessage());
         }
 
-        // Save before increasing the ID
         try {
 
             saveRide(ride);
@@ -354,13 +338,61 @@ public class RideService {
         } catch (DataStorageException e) {
 
             ride.removePendingBooking(nextBookingID);
-
             throw e;
         }
 
         nextBookingID++;
 
         return booking;
+    }
+
+    private double generatePickDistance(Ride ride)
+            throws BookingException {
+
+        double lastPickupDistance = 0;
+
+        // Find the last active passenger's pickup position
+        for (RideBooking booking : ride.getBookingList()) {
+
+            if (booking.getStatus() !=
+                    RideBooking.StatusOfBooking.cancel) {
+
+                lastPickupDistance = Math.max(
+                        lastPickupDistance,
+                        booking.get_pick_Distance()
+                );
+            }
+        }
+
+        // A new passenger must join after the last pickup
+        // and ahead of the driver's current position
+        double minimumPosition = Math.max(
+                lastPickupDistance,
+                ride.getCurrentDistance()
+        );
+
+        // Work with one decimal place
+        int minimumTenths =
+                (int) Math.floor(minimumPosition * 10.0 + 0.000001) + 1;
+
+        // Keep at least 1 km remaining
+        int maximumTenths =
+                (int) Math.floor(
+                        (ride.getTotalDistance() - 1.0) * 10.0 + 0.000001
+                );
+
+        if (minimumTenths > maximumTenths) {
+
+            throw new BookingException(
+                    "No valid pickup position remains on this route."
+            );
+        }
+
+        // Generate a random position
+        int randomPosition = minimumTenths +
+                random.nextInt(maximumTenths - minimumTenths + 1);
+
+        return randomPosition / 10.0;
     }
 
 
