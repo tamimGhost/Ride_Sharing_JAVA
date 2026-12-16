@@ -18,21 +18,17 @@ public class RideBooking {
     private StatusOfBooking status;
 
 
-    // Constructor
+
     public RideBooking(int bookingID, Rider passenger,
                        String pick_location, String drop_location,
                        double pick_Distance, double drop_distance) {
 
         if (bookingID <= 0) {
-            throw new IllegalArgumentException(
-                    "Booking ID must be positive."
-            );
+            throw new IllegalArgumentException("Booking ID must be positive.");
         }
 
         if (passenger == null) {
-            throw new IllegalArgumentException(
-                    "Passenger cannot be null."
-            );
+            throw new IllegalArgumentException("Passenger cannot be null.");
         }
 
         validateLocation(pick_location, "Pickup location");
@@ -41,21 +37,15 @@ public class RideBooking {
         if (!Double.isFinite(pick_Distance) ||
                 !Double.isFinite(drop_distance)) {
 
-            throw new IllegalArgumentException(
-                    "Pickup and drop distances must be valid numbers."
-            );
+            throw new IllegalArgumentException("Pickup and drop distances must be valid numbers.");
         }
 
         if (pick_Distance < 0) {
-            throw new IllegalArgumentException(
-                    "Pickup distance cannot be negative."
-            );
+            throw new IllegalArgumentException("Pickup distance cannot be negative.");
         }
 
         if (drop_distance <= pick_Distance) {
-            throw new IllegalArgumentException(
-                    "Drop distance must be greater than pickup distance."
-            );
+            throw new IllegalArgumentException("Drop distance must be greater than pickup distance.");
         }
 
         this.bookingID = bookingID;
@@ -69,31 +59,25 @@ public class RideBooking {
     }
 
 
-    // Location validation
+    // location validation
     private void validateLocation(String location, String fieldName) {
 
         if (location == null || location.isBlank()) {
-            throw new IllegalArgumentException(
-                    fieldName + " cannot be empty."
-            );
+            throw new IllegalArgumentException(fieldName + " cannot be empty.");
         }
 
         if (location.contains("|")) {
             throw new IllegalArgumentException(
-                    "The | character is not allowed in a location."
-            );
-        }
+                    "The | character is not allowed in a location.");}
     }
 
 
-    // Booking status changes
+    // status changes
 
     public void markConfirmed() {
 
         if (status != StatusOfBooking.pending) {
-            throw new IllegalStateException(
-                    "Only pending bookings can be confirmed."
-            );
+            throw new IllegalStateException("Only pending bookings can be confirmed.");
         }
 
         status = StatusOfBooking.confirm;
@@ -105,9 +89,7 @@ public class RideBooking {
         if (status == StatusOfBooking.complete ||
                 status == StatusOfBooking.cancel) {
 
-            throw new IllegalStateException(
-                    "This booking cannot be cancelled."
-            );
+            throw new IllegalStateException("This booking cannot be cancelled.");
         }
 
         status = StatusOfBooking.cancel;
@@ -117,16 +99,14 @@ public class RideBooking {
     public void markCompleted() {
 
         if (status != StatusOfBooking.confirm) {
-            throw new IllegalStateException(
-                    "Only confirmed bookings can be completed."
-            );
+            throw new IllegalStateException("Only confirmed bookings can be completed.");
         }
 
         status = StatusOfBooking.complete;
     }
 
 
-    // Getters
+    // getters===========================
 
     public int getBookingID() {
         return bookingID;
@@ -159,7 +139,7 @@ public class RideBooking {
     public StatusOfBooking getStatus() {
         return status;
     }
-
+//===================================
 
     @Override
     public String toString() {

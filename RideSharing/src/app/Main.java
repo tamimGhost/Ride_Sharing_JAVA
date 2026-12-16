@@ -32,9 +32,9 @@ public class Main {
     private RideService rideService;
 
 
-    // =====================================================
-    // MAIN METHOD
-    // =====================================================
+
+
+    ///////////////////////////////// main method
 
     public static void main(String args[]) {
 
@@ -42,320 +42,44 @@ public class Main {
             new Main();
         });
     }
+    //////////////////////////////////
 
-
-    // =====================================================
-    // CONSTRUCTOR
-    // =====================================================
 
     public Main() {
 
         try {
 
             dataManager = new DataManager();
-
             authService = new AuthService(dataManager);
-
             vehicleService = new VehicleService(dataManager);
 
-            rideService = new RideService(
-                    dataManager,
-                    authService,
-                    vehicleService
-            );
+            rideService = new RideService(dataManager, authService, vehicleService);
 
             showLogin();
 
         } catch (Exception e) {
 
-            JOptionPane.showMessageDialog(
-                    null,
+            // showing a small alert if error
+            JOptionPane.showMessageDialog(null,
                     "Application could not start:\n" + e.getMessage(),
-                    "Startup Error",
-                    JOptionPane.ERROR_MESSAGE
-            );
+                    "Startup Error", JOptionPane.ERROR_MESSAGE);
+
+            System.exit(1); // click ok to close
         }
     }
 
 
-    // =====================================================
-    // COMMON WINDOW METHODS
-    // =====================================================
 
-    private JFrame createFrame(String title, int width, int height) {
-
-        JFrame frame = new JFrame(title);
-
-        frame.setSize(width, height);
-        frame.setLayout(null);
-
-        // Allow resizing
-        frame.setResizable(true);
-
-        // Closing a dashboard should not close other windows
-        frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-
-        frame.getContentPane().setBackground(Color.WHITE);
-
-        frame.setMinimumSize(new Dimension(500, 400));
-
-        return frame;
-    }
-
-
-    // Center the window and display it
-    private void showFrame(JFrame frame, int width, int height) {
-
-        frame.setLocationRelativeTo(null);
-
-        // Scale components when window size changes
-        enableResizing(frame, width, height);
-
-        frame.setVisible(true);
-    }
-
-
-    // Adds a label
-    private void addLabel(
-            JFrame frame,
-            String text,
-            int x,
-            int y,
-            int width,
-            int height) {
-
-        JLabel label = new JLabel(text);
-
-        label.setBounds(x, y, width, height);
-
-        frame.add(label);
-    }
-
-
-    // Adds a button
-    private JButton addButton(
-            JFrame frame,
-            String text,
-            int x,
-            int y,
-            int width,
-            int height) {
-
-        JButton button = new JButton(text);
-
-        button.setBounds(x, y, width, height);
-
-        button.setBackground(Color.CYAN);
-
-        frame.add(button);
-
-        return button;
-    }
-
-
-    // Proportional resizing of components
-    private void enableResizing(
-            JFrame frame,
-            int originalWidth,
-            int originalHeight) {
-
-        Component[] components =
-                frame.getContentPane().getComponents();
-
-        Rectangle[] originalBounds =
-                new Rectangle[components.length];
-
-        Font[] originalFonts =
-                new Font[components.length];
-
-        // Save original positions and fonts
-        for (int i = 0; i < components.length; i++) {
-
-            originalBounds[i] = components[i].getBounds();
-
-            originalFonts[i] = components[i].getFont();
-        }
-
-
-        frame.addComponentListener(new ComponentAdapter() {
-
-            @Override
-            public void componentResized(ComponentEvent e) {
-
-                double scaleX =
-                        frame.getWidth() / (double) originalWidth;
-
-                double scaleY =
-                        frame.getHeight() / (double) originalHeight;
-
-                double fontScale = Math.min(scaleX, scaleY);
-
-
-                for (int i = 0; i < components.length; i++) {
-
-                    Rectangle bounds = originalBounds[i];
-
-                    int x = (int) (bounds.x * scaleX);
-                    int y = (int) (bounds.y * scaleY);
-
-                    int width = (int) (bounds.width * scaleX);
-                    int height = (int) (bounds.height * scaleY);
-
-                    components[i].setBounds(
-                            x, y, width, height
-                    );
-
-
-                    if (originalFonts[i] != null) {
-
-                        int fontSize = Math.max(
-                                10,
-                                (int) (
-                                        originalFonts[i].getSize() *
-                                                fontScale
-                                )
-                        );
-
-                        components[i].setFont(
-                                new Font(
-                                        originalFonts[i].getName(),
-                                        originalFonts[i].getStyle(),
-                                        fontSize
-                                )
-                        );
-                    }
-                }
-            }
-        });
-    }
-
-
-    // Input helper
-    private String askInput(String message) {
-
-        String value = JOptionPane.showInputDialog(
-                null,
-                message
-        );
-
-        if (value == null) {
-            return null;
-        }
-
-        value = value.trim();
-
-        if (value.isEmpty()) {
-
-            showMessage("This field cannot be empty.");
-
-            return null;
-        }
-
-        return value;
-    }
-
-
-    // Password input helper
-    private String askPassword() {
-
-        JPasswordField passwordField = new JPasswordField();
-
-        int answer = JOptionPane.showConfirmDialog(
-                null,
-                passwordField,
-                "Enter Password",
-                JOptionPane.OK_CANCEL_OPTION
-        );
-
-        if (answer != JOptionPane.OK_OPTION) {
-            return null;
-        }
-
-        String password =
-                new String(passwordField.getPassword());
-
-        if (password.isBlank()) {
-
-            showMessage("Password cannot be empty.");
-
-            return null;
-        }
-
-        return password;
-    }
-
-
-    private void showMessage(String message) {
-
-        JOptionPane.showMessageDialog(
-                null,
-                message,
-                "Ride Sharing System",
-                JOptionPane.INFORMATION_MESSAGE
-        );
-    }
-
-
-    private void showError(Exception e) {
-
-        String message = e.getMessage();
-
-        if (message == null || message.isBlank()) {
-            message = "An unexpected error occurred.";
-        }
-
-        JOptionPane.showMessageDialog(
-                null,
-                message,
-                "Error",
-                JOptionPane.ERROR_MESSAGE
-        );
-    }
-
-
-    // Display long text inside a scrollable window
-    private void showTextWindow(String title, String text) {
-
-        JFrame frame = createFrame(title, 700, 500);
-
-        JTextArea textArea = new JTextArea(text);
-
-        textArea.setEditable(false);
-        textArea.setFont(new Font("Monospaced", Font.PLAIN, 13));
-
-        textArea.setLineWrap(true);
-        textArea.setWrapStyleWord(true);
-
-        JScrollPane scrollPane = new JScrollPane(textArea);
-
-        scrollPane.setBounds(20, 20, 645, 420);
-
-        frame.add(scrollPane);
-
-        showFrame(frame, 700, 500);
-    }
-
-
-    // =====================================================
-    // LOGIN
-    // =====================================================
+    /////////////////////////////////
 
     private void showLogin() {
 
-        JFrame frame = createFrame(
-                "Local Ride Sharing System",
-                550,
-                430
-        );
+        JFrame frame = createFrame("Local Ride Sharing System", 550, 430);
 
-        // Closing the login window closes the application
+        // closing login window close application
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
-
-        JLabel title = new JLabel(
-                "LOCAL RIDE SHARING SYSTEM",
-                SwingConstants.CENTER
-        );
+        JLabel title = new JLabel("LOCAL RIDE SHARING SYSTEM", SwingConstants.CENTER);
 
         title.setFont(new Font("Arial", Font.BOLD, 21));
         title.setForeground(Color.BLUE);
@@ -364,16 +88,16 @@ public class Main {
 
         frame.add(title);
 
-
+        // for email
         addLabel(frame, "Email:", 90, 125, 100, 30);
 
-        JTextField emailField = new JTextField();
+        JTextField emailField = new JTextField(); // takes text
 
         emailField.setBounds(190, 125, 250, 30);
 
         frame.add(emailField);
 
-
+        // for pass
         addLabel(frame, "Password:", 90, 180, 100, 30);
 
         JPasswordField passwordField = new JPasswordField();
@@ -383,40 +107,27 @@ public class Main {
         frame.add(passwordField);
 
 
-        JButton loginButton = addButton(
-                frame,
-                "Login",
-                120,
-                250,
-                130,
-                40
-        );
 
-        JButton registerButton = addButton(
-                frame,
-                "Register",
-                280,
-                250,
-                130,
-                40
-        );
+        // button
+        JButton loginButton = addButton(frame, "Login", 120, 250, 130, 40);
+
+        JButton registerButton = addButton(frame, "Register", 280, 250, 130, 40);
 
 
+        // creating action like when the button is clicked
         loginButton.addActionListener(e -> {
 
             String email = emailField.getText().trim();
 
-            String password =
-                    new String(passwordField.getPassword());
+            String password = new String(passwordField.getPassword());
 
             if (email.isEmpty() || password.isEmpty()) {
 
                 showMessage("Enter your email and password.");
-
                 return;
             }
 
-            login(email, password);
+            login(email, password); // auth service
         });
 
 
@@ -430,7 +141,7 @@ public class Main {
     }
 
 
-    // Authenticate user
+    // authenticate user
     private void login(String email, String password) {
 
         try {
@@ -461,28 +172,151 @@ public class Main {
     }
 
 
-    // =====================================================
-    // REGISTRATION
-    // =====================================================
+
+
+
+
+    ///////////////////////////////
+
+
+    // window method
+
+    private JFrame createFrame(String title, int width, int height) {
+        JFrame frame = new JFrame(title);
+
+        frame.setSize(width, height);
+        frame.setLayout(null);
+        frame.setResizable(false); // fixed size
+        frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        frame.getContentPane().setBackground(Color.WHITE);
+
+        return frame;
+    }
+
+
+
+    // center window and display
+    private void showFrame(JFrame frame, int width, int height) {
+
+        frame.setLocationRelativeTo(null);
+        frame.setVisible(true);
+    }
+
+
+    //add label
+    private void addLabel(JFrame frame, String text, int x, int y, int width, int height) {
+
+        JLabel label = new JLabel(text);
+        label.setBounds(x, y, width, height);
+        frame.add(label);
+    }
+
+
+    // adds button
+    private JButton addButton(JFrame frame, String text, int x, int y, int width, int height) {
+
+        JButton button = new JButton(text);
+        button.setBounds(x, y, width, height);
+        button.setBackground(Color.CYAN);
+        frame.add(button);
+
+        return button;
+    }
+////////////created so I can reuse  repeating
+
+
+
+    // ask for input
+    private String askInput(String message) {
+
+        String value = JOptionPane.showInputDialog(null, message);
+
+        if (value == null) {
+            return null;
+        }
+
+        value = value.trim();
+
+        if (value.isEmpty()) {
+            showMessage("This field cannot be empty.");
+            return null;
+        }
+        return value;
+    }
+
+
+    // password input
+    private String askPassword() {
+        // hidden chars
+        JPasswordField passwordField = new JPasswordField();
+
+        int answer = JOptionPane.showConfirmDialog(null, passwordField, "Enter Password", JOptionPane.OK_CANCEL_OPTION);
+
+        if (answer != JOptionPane.OK_OPTION) {  // to check if  clicked the ok
+            return null;
+        }
+
+        String password = new String(passwordField.getPassword());
+
+        if (password.isBlank()) {
+            showMessage("Password cannot be empty.");
+            return null;
+        }
+        return password;
+    }
+
+
+    private void showMessage(String message) {
+
+        JOptionPane.showMessageDialog(null, message, "Ride Sharing System", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+
+    private void showError(Exception e) {
+
+        String message = e.getMessage();
+
+        if (message == null || message.isBlank()) {
+            message = "An unexpected error occurred.";
+        }
+
+        JOptionPane.showMessageDialog(null, message, "Error", JOptionPane.ERROR_MESSAGE);
+    }
+
+
+    // display long text inside a scrollable window
+    private void showTextWindow(String title, String text) {
+
+        JFrame frame = createFrame(title, 700, 500);
+
+        JTextArea textArea = new JTextArea(text);
+
+        textArea.setEditable(false);//cant  type  or delete  ride records.
+        textArea.setFont(new Font("Monospaced", Font.PLAIN, 13));
+
+        textArea.setLineWrap(true);
+        textArea.setWrapStyleWord(true);
+
+        JScrollPane scrollPane = new JScrollPane(textArea); // a scroll bar
+        scrollPane.setBounds(20, 20, 645, 420);
+        frame.add(scrollPane);
+        showFrame(frame, 700, 500);
+    }
+
+
+
+
+
+    ////////////////////
 
     private void registerUser() {
 
         try {
 
-            String[] roles = {
-                    "Rider",
-                    "Driver"
-            };
-
-            String role = (String) JOptionPane.showInputDialog(
-                    null,
-                    "Choose account type:",
-                    "Registration",
-                    JOptionPane.QUESTION_MESSAGE,
-                    null,
-                    roles,
-                    roles[0]
-            );
+            String[] roles = {"Rider", "Driver"};
+                            // casting to string
+            String role = (String) JOptionPane.showInputDialog(null, "Choose account type:",
+                    "Registration", JOptionPane.QUESTION_MESSAGE, null, roles, roles[0]);
 
             if (role == null) {
                 return;
@@ -517,13 +351,7 @@ public class Main {
             }
 
 
-            User user = authService.registerUser(
-                    role.toLowerCase(),
-                    name,
-                    email,
-                    phone,
-                    password
-            );
+            User user = authService.registerUser(role.toLowerCase(), name, email, phone, password);
 
 
             showMessage(
@@ -540,23 +368,17 @@ public class Main {
     }
 
 
-    // =====================================================
-    // RIDER DASHBOARD
-    // =====================================================
 
+    ////////////////////////DASHBOARD///////////////////////////
+
+
+    // RIDER DASHBOARD
     private void showRiderDashboard(Rider rider) {
 
-        JFrame frame = createFrame(
-                "Rider Dashboard",
-                650,
-                550
-        );
+        JFrame frame = createFrame("Rider Dashboard", 650, 550);
 
 
-        JLabel title = new JLabel(
-                "Welcome, " + rider.getName(),
-                SwingConstants.CENTER
-        );
+        JLabel title = new JLabel("Welcome, " + rider.getName(), SwingConstants.CENTER);
 
         title.setFont(new Font("Arial", Font.BOLD, 21));
         title.setForeground(Color.BLUE);
@@ -566,35 +388,16 @@ public class Main {
         frame.add(title);
 
 
-        JButton createButton = addButton(
-                frame,
-                "Create a Ride",
-                170, 110, 300, 40
-        );
+        JButton createButton = addButton(frame, "Create a Ride", 170, 110, 300, 40);
 
-        JButton joinButton = addButton(
-                frame,
-                "Join an Existing Ride",
-                170, 170, 300, 40
-        );
+        JButton joinButton = addButton(frame, "Join an Existing Ride", 170, 170, 300, 40);
 
-        JButton requestButton = addButton(
-                frame,
-                "Manage Passenger Requests",
-                170, 230, 300, 40
-        );
+        JButton requestButton = addButton(frame, "Manage Passenger Requests", 170, 230, 300, 40);
 
-        JButton bookingButton = addButton(
-                frame,
-                "My Bookings and Fare",
-                170, 290, 300, 40
-        );
+        JButton bookingButton = addButton(frame, "My Bookings and Fare", 170, 290, 300, 40);
 
-        JButton logoutButton = addButton(
-                frame,
-                "Logout",
-                170, 370, 300, 40
-        );
+        JButton logoutButton = addButton(frame, "Logout", 170, 370, 300, 40);
+
 
 
         createButton.addActionListener(e -> {
@@ -618,37 +421,26 @@ public class Main {
         });
 
 
+
         showFrame(frame, 650, 550);
     }
 
 
-    // =====================================================
-    // RIDER CREATES A RIDE
-    // =====================================================
-
+    // ride create
     private void riderCreateRide(Rider rider) {
 
         try {
 
-            ArrayList<Vehicle> availableVehicles =
-                    vehicleService.getAvailableVehicles();
-
-            ArrayList<Vehicle> eligibleVehicles =
-                    new ArrayList<>();
-
-            ArrayList<Driver> eligibleDrivers =
-                    new ArrayList<>();
-
-            ArrayList<String> choices =
-                    new ArrayList<>();
+            ArrayList<Vehicle> availableVehicles = vehicleService.getAvailableVehicles();
+            ArrayList<Vehicle> eligibleVehicles = new ArrayList<>();
+            ArrayList<Driver> eligibleDrivers = new ArrayList<>();
+            ArrayList<String> choices = new ArrayList<>();
 
 
-            // Find available vehicles and their drivers
+            // finding available
             for (Vehicle vehicle : availableVehicles) {
 
-                User owner = authService.findUserById(
-                        vehicle.getOwnerDriverID()
-                );
+                User owner = authService.findUserById(vehicle.getOwnerDriverID());
 
                 if (owner instanceof Driver) {
 
@@ -671,22 +463,13 @@ public class Main {
 
 
             if (eligibleVehicles.isEmpty()) {
-
                 showMessage("No available drivers found.");
-
                 return;
             }
 
 
-            Object selected = JOptionPane.showInputDialog(
-                    null,
-                    "Choose an available driver and vehicle:",
-                    "Available Drivers",
-                    JOptionPane.QUESTION_MESSAGE,
-                    null,
-                    choices.toArray(),
-                    choices.get(0)
-            );
+            Object selected = JOptionPane.showInputDialog(null, "Choose an available driver and vehicle:",
+                    "Available Drivers", JOptionPane.QUESTION_MESSAGE, null, choices.toArray(), choices.get(0));
 
             if (selected == null) {
                 return;
@@ -701,7 +484,6 @@ public class Main {
 
 
             Vehicle vehicle = eligibleVehicles.get(index);
-
             Driver driver = eligibleDrivers.get(index);
 
 
@@ -719,9 +501,7 @@ public class Main {
             }
 
 
-            String distanceText = askInput(
-                    "Enter total route distance in KM:"
-            );
+            String distanceText = askInput("Enter total route distance in KM:");
 
             if (distanceText == null) {
                 return;
@@ -730,15 +510,7 @@ public class Main {
             double distance = Double.parseDouble(distanceText);
 
 
-            Ride ride = rideService.createRide(
-                    rider,
-                    driver,
-                    vehicle,
-                    start,
-                    destination,
-                    distance
-            );
-
+            Ride ride = rideService.createRide(rider, driver, vehicle, start, destination, distance);
 
             showMessage(
                     "Ride created successfully!\n\n" +
@@ -759,40 +531,25 @@ public class Main {
     }
 
 
-    // =====================================================
-    // RIDER JOINS AN EXISTING RIDE
-    // =====================================================
 
-    // =====================================================
-// RIDER JOINS AN EXISTING RIDE
-// =====================================================
-
+    // joining existing ride
     private void riderJoinRide(Rider rider) {
 
         try {
 
-            // Get rides that still have available seats
-            ArrayList<Ride> rides =
-                    rideService.getAvailableRides();
+            // rides if has available seats
+            ArrayList<Ride> rides = rideService.getAvailableRides();
 
             if (rides.isEmpty()) {
-
                 showMessage("No rides are currently available to join.");
-
                 return;
             }
 
 
-            // Display available rides
-            Object selected = JOptionPane.showInputDialog(
-                    null,
-                    "Select a ride to join:",
-                    "Available Rides",
-                    JOptionPane.QUESTION_MESSAGE,
-                    null,
-                    rides.toArray(),
-                    rides.get(0)
-            );
+            // display available rides
+            Object selected = JOptionPane.showInputDialog(null, "Select a ride to join:",
+                    "Available Rides", JOptionPane.QUESTION_MESSAGE,
+                    null, rides.toArray(), rides.get(0));  // dropdown menu type
 
             if (selected == null) {
                 return;
@@ -801,22 +558,16 @@ public class Main {
             Ride ride = (Ride) selected;
 
 
-            // Passenger enters only their pickup location
-            String pickupLocation = askInput(
-                    "Enter your pickup location:"
-            );
+            // passenger enters only their pickup location
+            String pickupLocation = askInput("Enter your pickup location:");
 
             if (pickupLocation == null) {
                 return;
             }
 
 
-            // System randomly generates the pickup distance
-            RideBooking booking = rideService.requestToJoinRide(
-                    ride.getRideID(),
-                    rider,
-                    pickupLocation
-            );
+            //  randomly generates pickup distance
+            RideBooking booking = rideService.requestToJoinRide(ride.getRideID(), rider, pickupLocation);
 
 
             // Display the generated booking information
@@ -853,35 +604,27 @@ public class Main {
     }
 
 
-    // =====================================================
-    // RIDER APPROVES OR REJECTS JOIN REQUESTS
-    // =====================================================
+   //approve join req
 
     private void riderManageRequests(Rider rider) {
 
         try {
 
-            ArrayList<Ride> pendingRides =
-                    new ArrayList<>();
-
-            ArrayList<RideBooking> pendingBookings =
-                    new ArrayList<>();
-
-            ArrayList<String> choices =
-                    new ArrayList<>();
+            ArrayList<Ride> pendingRides = new ArrayList<>();
+            ArrayList<RideBooking> pendingBookings = new ArrayList<>();
+            ArrayList<String> choices = new ArrayList<>();
 
 
             for (Ride ride : rideService.getRidesByRider(rider)) {
 
-                // Only the first rider can approve requests
+                // first rider can approve request
                 if (ride.getFirstRider().getId() != rider.getId()) {
                     continue;
                 }
 
                 for (RideBooking booking : ride.getBookingList()) {
 
-                    if (booking.getStatus() ==
-                            RideBooking.StatusOfBooking.pending) {
+                    if (booking.getStatus() == RideBooking.StatusOfBooking.pending) {
 
                         pendingRides.add(ride);
                         pendingBookings.add(booking);
@@ -896,22 +639,13 @@ public class Main {
 
 
             if (pendingBookings.isEmpty()) {
-
                 showMessage("No pending passenger requests.");
-
                 return;
             }
 
 
-            Object selected = JOptionPane.showInputDialog(
-                    null,
-                    "Select a passenger request:",
-                    "Passenger Requests",
-                    JOptionPane.QUESTION_MESSAGE,
-                    null,
-                    choices.toArray(),
-                    choices.get(0)
-            );
+            Object selected = JOptionPane.showInputDialog(null, "Select a passenger request:",
+                    "Passenger Requests", JOptionPane.QUESTION_MESSAGE, null, choices.toArray(), choices.get(0));
 
             if (selected == null) {
                 return;
@@ -926,7 +660,6 @@ public class Main {
 
 
             Ride ride = pendingRides.get(index);
-
             RideBooking booking = pendingBookings.get(index);
 
 
@@ -945,23 +678,11 @@ public class Main {
 
 
             if (answer == JOptionPane.YES_OPTION) {
-
-                rideService.approveBooking(
-                        ride.getRideID(),
-                        booking.getBookingID(),
-                        rider
-                );
-
+                rideService.approveBooking(ride.getRideID(), booking.getBookingID(), rider);
                 showMessage("Passenger approved.");
 
             } else if (answer == JOptionPane.NO_OPTION) {
-
-                rideService.rejectBooking(
-                        ride.getRideID(),
-                        booking.getBookingID(),
-                        rider
-                );
-
+                rideService.rejectBooking(ride.getRideID(), booking.getBookingID(), rider);
                 showMessage("Passenger rejected.");
             }
 
@@ -972,20 +693,18 @@ public class Main {
     }
 
 
-    // =====================================================
-    // RIDER VIEWS BOOKINGS AND FARES
-    // =====================================================
+    // view fares
 
     private void riderViewBookings(Rider rider) {
 
         try {
 
-            ArrayList<Ride> rides =
-                    rideService.getRidesByRider(rider);
+            ArrayList<Ride> rides = rideService.getRidesByRider(rider);
 
             StringBuilder result = new StringBuilder();
 
             boolean found = false;
+
 
 
             for (Ride ride : rides) {
@@ -1026,20 +745,13 @@ public class Main {
                             .append(ride.getRideStatus());
 
 
-                    if (booking.getStatus() ==
-                            RideBooking.StatusOfBooking.confirm ||
-                            booking.getStatus() ==
-                                    RideBooking.StatusOfBooking.complete) {
+                    if (booking.getStatus() == RideBooking.StatusOfBooking.confirm ||
+                            booking.getStatus() == RideBooking.StatusOfBooking.complete) {
 
-                        if (ride.getRideStatus() ==
-                                Ride.statusOfRide.ongoing ||
-                                ride.getRideStatus() ==
-                                        Ride.statusOfRide.complete) {
+                        if (ride.getRideStatus() == Ride.statusOfRide.ongoing ||
+                                ride.getRideStatus() == Ride.statusOfRide.complete) {
 
-                            double fare = rideService.calculateFare(
-                                    ride.getRideID(),
-                                    booking.getBookingID()
-                            );
+                            double fare = rideService.calculateFare(ride.getRideID(), booking.getBookingID());
 
                             result.append("\nFare: ৳")
                                     .append(String.format("%.2f", fare));
@@ -1066,23 +778,15 @@ public class Main {
     }
 
 
-    // =====================================================
+
     // DRIVER DASHBOARD
-    // =====================================================
 
     private void showDriverDashboard(Driver driver) {
 
-        JFrame frame = createFrame(
-                "Driver Dashboard",
-                650,
-                530
-        );
+        JFrame frame = createFrame("Driver Dashboard", 650, 530);
 
 
-        JLabel title = new JLabel(
-                "Welcome, " + driver.getName(),
-                SwingConstants.CENTER
-        );
+        JLabel title = new JLabel("Welcome, " + driver.getName(), SwingConstants.CENTER);
 
         title.setFont(new Font("Arial", Font.BOLD, 21));
         title.setForeground(Color.BLUE);
@@ -1092,35 +796,15 @@ public class Main {
         frame.add(title);
 
 
-        JButton registerButton = addButton(
-                frame,
-                "Register Vehicle",
-                170, 100, 300, 40
-        );
+        JButton registerButton = addButton(frame, "Register Vehicle", 170, 100, 300, 40);
 
-        JButton vehiclesButton = addButton(
-                frame,
-                "My Vehicles",
-                170, 160, 300, 40
-        );
+        JButton vehiclesButton = addButton(frame, "My Vehicles", 170, 160, 300, 40);
 
-        JButton availabilityButton = addButton(
-                frame,
-                "Vehicle Availability",
-                170, 220, 300, 40
-        );
+        JButton availabilityButton = addButton(frame, "Vehicle Availability", 170, 220, 300, 40);
 
-        JButton rideButton = addButton(
-                frame,
-                "Manage My Rides",
-                170, 280, 300, 40
-        );
+        JButton rideButton = addButton(frame, "Manage My Rides", 170, 280, 300, 40);
 
-        JButton logoutButton = addButton(
-                frame,
-                "Logout",
-                170, 360, 300, 40
-        );
+        JButton logoutButton = addButton(frame, "Logout", 170, 360, 300, 40);
 
 
         registerButton.addActionListener(e -> {
@@ -1148,33 +832,15 @@ public class Main {
     }
 
 
-    // =====================================================
-    // DRIVER REGISTERS VEHICLE
-    // =====================================================
-
+    // register vehicle
     private void driverRegisterVehicle(Driver driver) {
 
         try {
 
-            String[] types = {
-                    "PrivateCar",
-                    "Motorbike",
-                    "Scooty",
-                    "CNG",
-                    "Microbus",
-                    "Jeep"
-            };
+            String[] types = {"PrivateCar", "Motorbike", "Scooty", "CNG", "Microbus", "Jeep"};
 
 
-            String type = (String) JOptionPane.showInputDialog(
-                    null,
-                    "Choose vehicle type:",
-                    "Register Vehicle",
-                    JOptionPane.QUESTION_MESSAGE,
-                    null,
-                    types,
-                    types[0]
-            );
+            String type = (String) JOptionPane.showInputDialog(null, "Choose vehicle type:", "Register Vehicle", JOptionPane.QUESTION_MESSAGE, null, types, types[0]);
 
             if (type == null) {
                 return;
@@ -1195,18 +861,14 @@ public class Main {
             }
 
 
-            String registration = askInput(
-                    "Enter registration number:"
-            );
+            String registration = askInput("Enter registration number:");
 
             if (registration == null) {
                 return;
             }
 
 
-            String capacityText = askInput(
-                    "Enter passenger capacity:"
-            );
+            String capacityText = askInput("Enter passenger capacity:");
 
             if (capacityText == null) {
                 return;
@@ -1233,17 +895,9 @@ public class Main {
             double farePerKm = Double.parseDouble(fareText);
 
 
-            // The logged-in driver owns this vehicle
-            vehicleService.addVehicle(
-                    driver,
-                    type,
-                    brand,
-                    model,
-                    registration,
-                    capacity,
-                    baseFare,
-                    farePerKm
-            );
+            //  logged in driver owns  vehicle
+            vehicleService.addVehicle(driver, type, brand, model,
+                    registration, capacity, baseFare, farePerKm);
 
 
             showMessage(
@@ -1258,16 +912,12 @@ public class Main {
     }
 
 
-    // =====================================================
-    // DRIVER VIEWS VEHICLES
-    // =====================================================
-
+//view vehicle
     private void driverViewVehicles(Driver driver) {
 
         try {
 
-            ArrayList<Vehicle> vehicles =
-                    vehicleService.getVehiclesByDriver(driver.getId());
+            ArrayList<Vehicle> vehicles = vehicleService.getVehiclesByDriver(driver.getId());
 
             StringBuilder result = new StringBuilder();
 
@@ -1276,7 +926,7 @@ public class Main {
                 result.append("\nVehicle ID: ")
                         .append(vehicle.getVehicleId());
 
-                result.append("\nType: ")
+                result.append("\nType: ")        // append returns same string builder obj used instead of += like message += newText
                         .append(vehicle.getVehicleType());
 
                 result.append("\nBrand: ")
@@ -1315,30 +965,23 @@ public class Main {
     }
 
 
-    // =====================================================
-    // DRIVER CHANGES VEHICLE AVAILABILITY
-    // =====================================================
+    //availability
 
     private void driverChangeAvailability(Driver driver) {
 
         try {
 
-            ArrayList<Vehicle> vehicles =
-                    vehicleService.getVehiclesByDriver(driver.getId());
+            ArrayList<Vehicle> vehicles = vehicleService.getVehiclesByDriver(driver.getId());
 
             if (vehicles.isEmpty()) {
-
                 showMessage("Register a vehicle first.");
-
                 return;
             }
 
 
-            ArrayList<Vehicle> selectableVehicles =
-                    new ArrayList<>();
+            ArrayList<Vehicle> selectableVehicles = new ArrayList<>();
+            ArrayList<String> choices = new ArrayList<>();
 
-            ArrayList<String> choices =
-                    new ArrayList<>();
 
 
             for (Vehicle vehicle : vehicles) {
@@ -1347,13 +990,10 @@ public class Main {
 
                 for (Ride ride : rideService.getRidesByDriver(driver)) {
 
-                    if (ride.getVehicle().getVehicleId() ==
-                            vehicle.getVehicleId()) {
+                    if (ride.getVehicle().getVehicleId() == vehicle.getVehicleId()) {
 
-                        if (ride.getRideStatus() ==
-                                Ride.statusOfRide.schedule ||
-                                ride.getRideStatus() ==
-                                        Ride.statusOfRide.ongoing) {
+                        if (ride.getRideStatus() == Ride.statusOfRide.schedule ||
+                                ride.getRideStatus() == Ride.statusOfRide.ongoing) {
 
                             active = true;
 
@@ -1391,15 +1031,8 @@ public class Main {
             }
 
 
-            Object selected = JOptionPane.showInputDialog(
-                    null,
-                    "Select your vehicle:",
-                    "Vehicle Availability",
-                    JOptionPane.QUESTION_MESSAGE,
-                    null,
-                    choices.toArray(),
-                    choices.get(0)
-            );
+            Object selected = JOptionPane.showInputDialog(null, "Select your vehicle:",
+                    "Vehicle Availability", JOptionPane.QUESTION_MESSAGE, null, choices.toArray(), choices.get(0));
 
             if (selected == null) {
                 return;
@@ -1416,30 +1049,16 @@ public class Main {
             Vehicle vehicle = selectableVehicles.get(index);
 
 
-            Object[] statuses = {
-                    "Available",
-                    "Unavailable"
-            };
+            Object[] statuses = {"Available", "Unavailable"};
 
-            int answer = JOptionPane.showOptionDialog(
-                    null,
-                    "Choose your vehicle status:",
-                    "Availability",
-                    JOptionPane.DEFAULT_OPTION,
-                    JOptionPane.QUESTION_MESSAGE,
-                    null,
-                    statuses,
-                    statuses[0]
+            int answer = JOptionPane.showOptionDialog(null, "Choose your vehicle status:", "Availability",
+                    JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, statuses, statuses[0]
             );
 
 
             if (answer == 0) {
 
-                vehicleService.setVehicleAvailability(
-                        vehicle.getVehicleId(),
-                        driver,
-                        true
-                );
+                vehicleService.setVehicleAvailability(vehicle.getVehicleId(), driver, true);
 
                 showMessage("Your vehicle is now available.");
 
@@ -1461,34 +1080,22 @@ public class Main {
     }
 
 
-    // =====================================================
-    // DRIVER MANAGES RIDES
-    // =====================================================
+    // manage ride
 
     private void driverManageRides(Driver driver) {
 
         try {
 
-            ArrayList<Ride> rides =
-                    rideService.getRidesByDriver(driver);
+            ArrayList<Ride> rides = rideService.getRidesByDriver(driver);
 
             if (rides.isEmpty()) {
-
                 showMessage("You do not have any rides yet.");
-
                 return;
             }
 
 
-            Object selected = JOptionPane.showInputDialog(
-                    null,
-                    "Select a ride:",
-                    "My Rides",
-                    JOptionPane.QUESTION_MESSAGE,
-                    null,
-                    rides.toArray(),
-                    rides.get(0)
-            );
+            Object selected = JOptionPane.showInputDialog(null, "Select a ride:",
+                    "My Rides", JOptionPane.QUESTION_MESSAGE, null, rides.toArray(), rides.get(0));
 
             if (selected == null) {
                 return;
@@ -1499,27 +1106,17 @@ public class Main {
 
             Object[] actions;
 
-            if (ride.getRideStatus() ==
-                    Ride.statusOfRide.schedule) {
+            if (ride.getRideStatus() == Ride.statusOfRide.schedule) {
 
-                actions = new Object[] {
-                        "Start Ride",
-                        "Cancel Ride"
-                };
+                actions = new Object[] {"Start Ride", "Cancel Ride"};
 
-            } else if (ride.getRideStatus() ==
-                    Ride.statusOfRide.ongoing) {
+            } else if (ride.getRideStatus() == Ride.statusOfRide.ongoing) {
 
-                actions = new Object[] {
-                        "Update Travelled Distance",
-                        "Complete Ride",
-                        "Cancel Ride"
-                };
+                actions = new Object[] {"Update Travelled Distance", "Complete Ride", "Cancel Ride"};
 
             } else {
 
                 showMessage("This ride is already finished.");
-
                 return;
             }
 
@@ -1546,11 +1143,7 @@ public class Main {
 
             if (action.equals("Start Ride")) {
 
-                rideService.startRide(
-                        ride.getRideID(),
-                        driver
-                );
-
+                rideService.startRide(ride.getRideID(), driver);
                 showMessage("Ride started.");
 
             } else if (action.equals(
@@ -1569,51 +1162,28 @@ public class Main {
                 double distance = Double.parseDouble(distanceText);
 
 
-                rideService.updateRideProgress(
-                        ride.getRideID(),
-                        driver,
-                        distance
-                );
+                rideService.updateRideProgress(ride.getRideID(), driver, distance);
 
                 showMessage("Travelled distance updated.");
 
             } else if (action.equals("Complete Ride")) {
 
-                rideService.completeRide(
-                        ride.getRideID(),
-                        driver
-                );
+                rideService.completeRide(ride.getRideID(), driver);
 
                 // Make the vehicle available again
-                vehicleService.setVehicleAvailability(
-                        ride.getVehicle().getVehicleId(),
-                        driver,
-                        true
-                );
+                vehicleService.setVehicleAvailability(ride.getVehicle().getVehicleId(), driver, true);
 
                 showMessage("Ride completed.");
 
             } else if (action.equals("Cancel Ride")) {
 
-                int answer = JOptionPane.showConfirmDialog(
-                        null,
-                        "Are you sure you want to cancel this ride?",
-                        "Cancel Ride",
-                        JOptionPane.YES_NO_OPTION
-                );
+                int answer = JOptionPane.showConfirmDialog(null, "Are you sure you want to cancel this ride?", "Cancel Ride", JOptionPane.YES_NO_OPTION);
 
                 if (answer == JOptionPane.YES_OPTION) {
 
-                    rideService.cancelRide(
-                            ride.getRideID(),
-                            driver
-                    );
+                    rideService.cancelRide(ride.getRideID(), driver);
 
-                    vehicleService.setVehicleAvailability(
-                            ride.getVehicle().getVehicleId(),
-                            driver,
-                            true
-                    );
+                    vehicleService.setVehicleAvailability(ride.getVehicle().getVehicleId(), driver, true);
 
                     showMessage("Ride cancelled.");
                 }
@@ -1626,23 +1196,13 @@ public class Main {
     }
 
 
-    // =====================================================
+
     // ADMIN DASHBOARD
-    // =====================================================
 
     private void showAdminDashboard(Admin admin) {
 
-        JFrame frame = createFrame(
-                "Admin Dashboard",
-                650,
-                480
-        );
-
-
-        JLabel title = new JLabel(
-                "ADMINISTRATOR PANEL",
-                SwingConstants.CENTER
-        );
+        JFrame frame = createFrame("Admin Dashboard", 650, 480);
+        JLabel title = new JLabel("ADMINISTRATOR PANEL", SwingConstants.CENTER);
 
         title.setFont(new Font("Arial", Font.BOLD, 21));
         title.setForeground(Color.BLUE);
@@ -1652,29 +1212,13 @@ public class Main {
         frame.add(title);
 
 
-        JButton usersButton = addButton(
-                frame,
-                "View All Users",
-                170, 110, 300, 40
-        );
+        JButton usersButton = addButton(frame, "View All Users", 170, 110, 300, 40);
 
-        JButton vehiclesButton = addButton(
-                frame,
-                "View All Vehicles",
-                170, 170, 300, 40
-        );
+        JButton vehiclesButton = addButton(frame, "View All Vehicles", 170, 170, 300, 40);
 
-        JButton ridesButton = addButton(
-                frame,
-                "View All Rides",
-                170, 230, 300, 40
-        );
+        JButton ridesButton = addButton(frame, "View All Rides", 170, 230, 300, 40);
 
-        JButton logoutButton = addButton(
-                frame,
-                "Logout",
-                170, 320, 300, 40
-        );
+        JButton logoutButton = addButton(frame, "Logout", 170, 320, 300, 40);
 
 
         usersButton.addActionListener(e -> {
@@ -1698,9 +1242,7 @@ public class Main {
     }
 
 
-    // =====================================================
-    // ADMIN VIEWS USERS
-    // =====================================================
+    // view user
 
     private void adminViewUsers() {
 
@@ -1750,16 +1292,13 @@ public class Main {
     }
 
 
-    // =====================================================
-    // ADMIN VIEWS VEHICLES
-    // =====================================================
+    //vehicle view
 
     private void adminViewVehicles() {
 
         try {
 
-            ArrayList<Vehicle> vehicles =
-                    vehicleService.getAllVehicles();
+            ArrayList<Vehicle> vehicles = vehicleService.getAllVehicles();
 
             StringBuilder result = new StringBuilder();
 
@@ -1810,10 +1349,7 @@ public class Main {
     }
 
 
-    // =====================================================
-    // ADMIN VIEWS RIDES
-    // =====================================================
-
+    // ride view
     private void adminViewRides() {
 
         try {
