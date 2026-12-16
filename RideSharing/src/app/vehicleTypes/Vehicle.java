@@ -14,7 +14,7 @@ public abstract class Vehicle implements FareCalculate {
     private double farePerKm;
     private boolean available;
 
-
+    private int ownerDriverID; // added later
 
     public Vehicle(int vehicleId, String brand, String model, String registrationNumber, int passengerCapacity, double baseFare, double farePerKm, boolean available) {
 
@@ -300,7 +300,26 @@ public abstract class Vehicle implements FareCalculate {
    // this to let the subclass know it should have vehicle type
     public abstract String getVehicleType();
 
+////////////// added later
 
+public int getOwnerDriverID() {
+    return ownerDriverID;
+}
+
+
+    public void setOwnerDriverID(int ownerDriverID) {
+
+        if (ownerDriverID <= 0) {
+            throw new IllegalArgumentException(
+                    "Driver ID must be a positive number."
+            );
+        }
+
+        this.ownerDriverID = ownerDriverID;
+    }
+
+
+/////////////
 
     @Override
     public String toString() {

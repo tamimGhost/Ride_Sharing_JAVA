@@ -12,12 +12,12 @@ public abstract class User implements Identifiable{
     public User(int id, String name, String email, String phone, String password) {
 
         validateId(id);             // verifies all of them if it meets the requirements
-        validateName(name);
+
         validateEmail(email);
         validatePassword(password);
 
         this.id = id;
-        this.name = name;
+        this.name = validateName(name);
         this.email = email;
         this.phone = validatePhone(phone);
         this.password = password;
@@ -35,15 +35,23 @@ public abstract class User implements Identifiable{
 
 
 
-    private void validateName(String name) {
+    private String validateName(String name) {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Name cannot be empty.");
         }
                                         // checks for blank and if null, if all good then checks if all characters are letter A-Z, a-z / only English
                                         // if it is letter then good name is assigned
 
-        for (int i = 0; i < name.length(); i++) {
-            char ch = name.charAt(i);
+        //remove begin ending spaces and turn multiple spaces to single space
+        String cleanedName = name.trim().replaceAll("\\s+", " ");
+
+        for (int i = 0; i < cleanedName.length(); i++) {
+
+            char ch = cleanedName.charAt(i);
+
+            if (ch == ' ') {
+                continue;
+            }
 
 
             if (!Character.isLetter(ch) ) {
@@ -56,6 +64,9 @@ public abstract class User implements Identifiable{
 
 
         }
+
+        return cleanedName;
+
     }
 
 
@@ -180,8 +191,8 @@ public abstract class User implements Identifiable{
 
     // if these are ever changes as even we practically do as well
     public void setName(String name) {
-        validateName(name);
-        this.name = name;
+
+        this.name = validateName(name);
     }
 
     public void setEmail(String email) {
