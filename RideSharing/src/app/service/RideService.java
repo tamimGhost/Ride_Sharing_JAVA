@@ -550,8 +550,7 @@ public class RideService
 
     // 11. LOADING
 
-    private void loadRides() throws DataStorageException
-    {
+    private void loadRides() throws DataStorageException {
         ArrayList<String> bookingLines = dataManager.readRecords(BOOKINGS_FILE);
 
         int maxBookingID = 0;
@@ -587,6 +586,7 @@ public class RideService
 
             try
             {
+
                 int rideID = Integer.parseInt(p[0].trim());
 
                 Driver driver = toDriver(authService.findUserById(Integer.parseInt(p[1].trim())));
@@ -628,28 +628,32 @@ public class RideService
                         continue;
                     }
 
-                    Rider passenger = toRider(authService.findUserById(Integer.parseInt(b[2].trim())));
+                   try {
+                       Rider passenger = toRider(authService.findUserById(Integer.parseInt(b[2].trim())));
 
-                    String pickLocation = b[3];
+                       String pickLocation = b[3];
 
-                    double pickDistance = Double.parseDouble(b[4].trim());
+                       double pickDistance = Double.parseDouble(b[4].trim());
 
-                    RideBooking.StatusOfBooking savedBookingStatus = RideBooking.StatusOfBooking.valueOf(b[5].trim());
-
-
-                    RideBooking booking = new RideBooking(bookingID, passenger, pickLocation, ride.getDestination(), pickDistance, distance);
-
-                    ride.addBooking(booking);
+                       RideBooking.StatusOfBooking savedBookingStatus = RideBooking.StatusOfBooking.valueOf(b[5].trim());
 
 
-                    if (savedBookingStatus == RideBooking.StatusOfBooking.confirm || savedBookingStatus == RideBooking.StatusOfBooking.complete)
-                    {
-                        ride.approveBooking(bookingID, firstRider);
-                    }
-                    else if (savedBookingStatus == RideBooking.StatusOfBooking.cancel)
-                    {
-                        ride.rejectBooking(bookingID, firstRider);
-                    }
+                       RideBooking booking = new RideBooking(bookingID, passenger, pickLocation, ride.getDestination(), pickDistance, distance);
+
+                       ride.addBooking(booking);
+
+
+                        if (savedBookingStatus == RideBooking.StatusOfBooking.confirm || savedBookingStatus == RideBooking.StatusOfBooking.complete)
+                        {
+                            ride.approveBooking(bookingID, firstRider);
+                        }
+                        else if (savedBookingStatus == RideBooking.StatusOfBooking.cancel)
+                        {
+                            ride.rejectBooking(bookingID, firstRider);
+                        }
+                   }  catch (UserNotFoundException e) {
+                                   continue;
+                             }
                 }
 
 
@@ -682,10 +686,17 @@ public class RideService
 
                 nextRideID = Math.max(nextRideID, rideID + 1);
             }
-            catch (UserNotFoundException | VehicleNotAvailableException | BookingException | IllegalArgumentException | IllegalStateException e)
+            catch (UserNotFoundException | VehicleNotAvailableException  e)
+            {
+                continue; // in case deleting something by admin
+            }
+
+            catch (   BookingException | IllegalArgumentException | IllegalStateException e)
             {
                 throw new DataStorageException("Could not load ride record: " + e.getMessage() + " | " + line);
             }
+
+
         }
 
         nextBookingID = maxBookingID + 1;

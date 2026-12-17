@@ -19,9 +19,7 @@ public class RideBooking {
 
 
 
-    public RideBooking(int bookingID, Rider passenger,
-                       String pick_location, String drop_location,
-                       double pick_Distance, double drop_distance) {
+    public RideBooking(int bookingID, Rider passenger, String pick_location, String drop_location, double pick_Distance, double drop_distance) {
 
         if (bookingID <= 0) {
             throw new IllegalArgumentException("Booking ID must be positive.");
@@ -86,8 +84,7 @@ public class RideBooking {
 
     public void markCancelled() {
 
-        if (status == StatusOfBooking.complete ||
-                status == StatusOfBooking.cancel) {
+        if (status == StatusOfBooking.complete || status == StatusOfBooking.cancel) {
 
             throw new IllegalStateException("This booking cannot be cancelled.");
         }

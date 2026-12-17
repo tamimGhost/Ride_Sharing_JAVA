@@ -22,6 +22,9 @@ import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.util.ArrayList;
 
+import app.service.AdminService;
+
+
 
 public class Main {
 
@@ -30,7 +33,7 @@ public class Main {
     private AuthService authService;
     private VehicleService vehicleService;
     private RideService rideService;
-
+    private AdminService adminService;
 
 
 
@@ -52,6 +55,7 @@ public class Main {
             dataManager = new DataManager();
             authService = new AuthService(dataManager);
             vehicleService = new VehicleService(dataManager);
+            adminService = new AdminService(dataManager);
 
             rideService = new RideService(dataManager, authService, vehicleService);
 
@@ -313,7 +317,7 @@ public class Main {
 
         try {
 
-            String[] roles = {"Rider", "Driver"};
+            String[] roles = {"Rider", "Driver"}; // no admin
                             // casting to string
             String role = (String) JOptionPane.showInputDialog(null, "Choose account type:",
                     "Registration", JOptionPane.QUESTION_MESSAGE, null, roles, roles[0]);
@@ -1201,44 +1205,131 @@ public class Main {
 
     private void showAdminDashboard(Admin admin) {
 
-        JFrame frame = createFrame("Admin Dashboard", 650, 480);
+        JFrame frame = createFrame("Admin Dashboard", 650, 620);
         JLabel title = new JLabel("ADMINISTRATOR PANEL", SwingConstants.CENTER);
 
         title.setFont(new Font("Arial", Font.BOLD, 21));
         title.setForeground(Color.BLUE);
-
         title.setBounds(80, 30, 490, 40);
-
         frame.add(title);
 
+        JButton usersButton = addButton(frame, "View All Users", 170, 100, 300, 40);
+        JButton vehiclesButton = addButton(frame, "View All Vehicles", 170, 155, 300, 40);
+        JButton ridesButton = addButton(frame, "View All Rides", 170, 210, 300, 40);
 
-        JButton usersButton = addButton(frame, "View All Users", 170, 110, 300, 40);
+        JButton fileRecordsButton = addButton(frame, "View File Records & Counts", 170, 265, 300, 40);
+        JButton searchRecordButton = addButton(frame, "Search Record by ID", 170, 320, 300, 40);
+        JButton deleteRecordButton = addButton(frame, "Delete Record by ID", 170, 375, 300, 40);
 
-        JButton vehiclesButton = addButton(frame, "View All Vehicles", 170, 170, 300, 40);
+        JButton logoutButton = addButton(frame, "Logout", 170, 450, 300, 40);
 
-        JButton ridesButton = addButton(frame, "View All Rides", 170, 230, 300, 40);
+        usersButton.addActionListener(e -> adminViewUsers());
+        vehiclesButton.addActionListener(e -> adminViewVehicles());
+        ridesButton.addActionListener(e -> adminViewRides());
 
-        JButton logoutButton = addButton(frame, "Logout", 170, 320, 300, 40);
+        // actions
+        fileRecordsButton.addActionListener(e -> adminViewRawFileRecords());
+        searchRecordButton.addActionListener(e -> adminSearchRecord());
+        deleteRecordButton.addActionListener(e -> adminDeleteRecord());
 
+        logoutButton.addActionListener(e -> frame.dispose());
 
-        usersButton.addActionListener(e -> {
-            adminViewUsers();
-        });
+        showFrame(frame, 650, 620);
+    }
 
-        vehiclesButton.addActionListener(e -> {
-            adminViewVehicles();
-        });
+    // drop down to choose which to inspect
+    private String chooseAdminFile(String title) {
+        String[] files = {AdminService.USERS_FILE, AdminService.VEHICLES_FILE, AdminService.RIDES_FILE, AdminService.BOOKINGS_FILE};
 
-        ridesButton.addActionListener(e -> {
-            adminViewRides();
-        });
+        return (String) JOptionPane.showInputDialog(null, "Select data file:", title,
+                JOptionPane.QUESTION_MESSAGE, null, files, files[0]);
+    }
 
-        logoutButton.addActionListener(e -> {
-            frame.dispose();
-        });
+    // raw lines  total count
+    private void adminViewRawFileRecords() {
+        try {
+            String fileName = chooseAdminFile("View File Records");
+            if (fileName == null) {
+                return;
+            }
 
+            ArrayList<String> records = adminService.viewRecords(fileName);
+            int total = adminService.countRecords(fileName);
 
-        showFrame(frame, 650, 480);
+            StringBuilder result = new StringBuilder();
+            result.append("File: ").append(fileName).append("\n");
+            result.append("Total Records: ").append(total).append("\n");
+            result.append("======================================\n\n");
+
+            if (records.isEmpty()) {
+                result.append("No records found in this file.");
+            } else {
+                for (String record : records) {
+                    result.append(record).append("\n");
+                }
+            }
+
+            showTextWindow("File Records - " + fileName, result.toString());
+
+        } catch (Exception e) {
+            showError(e);
+        }
+    }
+
+// search id
+    private void adminSearchRecord() {
+        try {
+            String fileName = chooseAdminFile("Search Record");
+            if (fileName == null) {
+                return;
+            }
+
+            String recordID = askInput("Enter Record ID to search:");
+            if (recordID == null) {
+                return;
+            }
+
+            String record = adminService.findRecord(fileName, recordID);
+
+            if (record == null) {
+                showMessage("No record found with ID: " + recordID + " in " + fileName);
+            } else {
+                showMessage("Record Found in " + fileName + ":\n\n" + record);
+            }
+
+        } catch (Exception e) {
+            showError(e);
+        }
+    }
+
+    // delete record use id
+    private void adminDeleteRecord() {
+        try {
+            String fileName = chooseAdminFile("Delete Record");
+            if (fileName == null) {
+                return;
+            }
+
+            String recordID = askInput("Enter Record ID to delete:");
+            if (recordID == null) {
+                return;
+            }
+
+            if (!adminService.recordExists(fileName, recordID)) {
+                showMessage("No record found with ID: " + recordID + " in " + fileName);
+                return;
+            }
+
+            int confirm = JOptionPane.showConfirmDialog(null, "Are you sure you want to delete ID '" + recordID + "' from " + fileName + "?",
+                    "Confirm Delete", JOptionPane.YES_NO_OPTION);
+
+            if (confirm == JOptionPane.YES_OPTION) {
+                adminService.deleteRecord(fileName, recordID);showMessage("Record deleted successfully.");
+            }
+
+        } catch (Exception e) {
+            showError(e);
+        }
     }
 
 

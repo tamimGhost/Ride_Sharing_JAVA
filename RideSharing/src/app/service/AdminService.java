@@ -86,22 +86,20 @@ public class AdminService
     }
 
 
-    //  changing records
-
-    public void addRecord(String fileName, String record) throws DataStorageException
-    {
-        dataManager.addRecord(fileName, record);
-    }
-
-
-    public void updateRecord(String fileName, String recordID, String updatedRecord) throws DataStorageException
-    {
-        dataManager.updateRecord(fileName, recordID, updatedRecord);
-    }
 
 
     public void deleteRecord(String fileName, String recordID) throws DataStorageException
     {
+        // no admin delete
+        if (fileName.equals(USERS_FILE)) {
+            String record = findRecord(fileName, recordID);
+            if (record != null && record.toLowerCase().contains("admin")) {
+                throw new DataStorageException("Admin accounts cannot be deleted.");
+            }
+        }
+
         dataManager.deleteRecord(fileName, recordID);
     }
+
 }
+
