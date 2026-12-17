@@ -1,3 +1,0 @@
-2|Driver|tamimm|tamimm@gmail.com|01973276228|1234567890
-4|Admin|admin|tamima@gmail.com|01973276223|1234567890
-5|Rider|tamim|tamim@gmail.com|01973276227|1234567890
