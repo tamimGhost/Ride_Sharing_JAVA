@@ -1,21 +1,21 @@
 package app.persistance;
+//tells package the class belongs to. pacakage helps to organise.removing it app.persistance.datamanager will no longer work
+import app.exceptions.DataStorageException;//custom exception
 
-import app.exceptions.DataStorageException;
-
-import java.io.*;
+import java.io.*;//input output package
 import java.util.ArrayList;
 
-public class DataManager {
+public class DataManager {//adminservice ,authservice , rideservice extends to datamanager
 
     private File dataFolder; // all data will be stored
 
     public DataManager() throws DataStorageException{
 
-        dataFolder = new File("data");
+        dataFolder = new File("data");//creates file path
 
         if(!dataFolder.exists()){    // creates data folder if not exist
-            if(!dataFolder.mkdirs()){ // tries to create one but if fails then exception
-                throw new DataStorageException("data folder not created " + dataFolder.getPath());
+            if(!dataFolder.mkdirs()){ // tries to create one but if fails then exception.new File("data") only represents a path.we nned to create physical directory
+                throw new DataStorageException("data folder not created " + dataFolder.getPath());//To identify exactly which path caused the problem
             }
 
         }
