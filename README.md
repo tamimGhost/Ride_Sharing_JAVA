@@ -97,3 +97,11 @@ All records are stored as pipe-separated (`|`) lines inside the `data/` director
 | `vehicle.txt` | `ID \| type \| brand \| model \| registration \| capacity \| baseFare \| farePerKm \| ownerDriverID` |
 | `rides.txt` | `ID \| driverID \| vehicleID \| firstRiderID \| firstBookingID \| start \| destination \| distance \| status \| currentDistance` |
 | `booking.txt` | `ID \| rideID \| riderID \| pickLocation \| pickDistance \| status` |
+
+
+## Team Members
+
+| :--- | :--- | :--- | :--- | :--- |
+| **Name** | Tamim Sadiq Sneho | Gazi mahin uddin ahmed | SK Rakinul Haque | Abdullah Al Nahian |
+| **ID** | 2531929642 | 2522871642 | 2532182641 | 2531681642 |
+
