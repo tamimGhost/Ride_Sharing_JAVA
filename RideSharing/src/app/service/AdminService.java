@@ -1,6 +1,6 @@
 package app.service;
 
-import app.persistance.DataManager;
+import app.persistence.DataManager;
 import app.exceptions.DataStorageException;
 
 import java.util.ArrayList;

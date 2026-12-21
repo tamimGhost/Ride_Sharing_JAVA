@@ -8,7 +8,7 @@ import app.userTypes.Rider;
 import app.userTypes.User;
 
 import app.vehicleTypes.Vehicle;
-import app.persistance.DataManager;
+import app.persistence.DataManager;
 
 import java.util.Random;
 

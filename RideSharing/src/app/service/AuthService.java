@@ -3,7 +3,7 @@ package app.service;
 import app.exceptions.DataStorageException;
 import app.exceptions.DuplicateUserException;
 import app.exceptions.UserNotFoundException;
-import app.persistance.DataManager;
+import app.persistence.DataManager;
 import app.userTypes.Admin;
 import app.userTypes.Driver;
 import app.userTypes.Rider;

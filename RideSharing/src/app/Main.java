@@ -1,6 +1,6 @@
 package app;
 
-import app.persistance.DataManager;
+import app.persistence.DataManager;
 
 import app.service.AuthService;
 import app.service.VehicleService;
@@ -18,8 +18,7 @@ import app.vehicleTypes.Vehicle;
 
 import javax.swing.*;
 import java.awt.*;
-import java.awt.event.ComponentAdapter;
-import java.awt.event.ComponentEvent;
+
 import java.util.ArrayList;
 
 import app.service.AdminService;

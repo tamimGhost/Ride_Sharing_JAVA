@@ -2,7 +2,7 @@ package app.service;
 
 import app.exceptions.DataStorageException;
 import app.exceptions.VehicleNotAvailableException;
-import app.persistance.DataManager;
+import app.persistence.DataManager;
 
 import app.userTypes.Driver;
 
@@ -479,99 +479,91 @@ public class VehicleService
 ///
 
 
-    private void saveVehicleRecord(Vehicle vehicle)
-        throws DataStorageException {
+            private void saveVehicleRecord(Vehicle vehicle)
+                throws DataStorageException {
 
-    if (dataManager == null) {
-        return;
-    }
+            if (dataManager == null) {
+                return;
+            }
 
-    String record =
-            vehicle.getVehicleId() + "|" +
-                    vehicle.getVehicleType() + "|" +
-                    vehicle.getBrand() + "|" +
-                    vehicle.getModel() + "|" +
-                    vehicle.getRegistrationNumber() + "|" +
-                    vehicle.getPassengerCapacity() + "|" +
-                    vehicle.getBaseFare() + "|" +
-                    vehicle.getFarePerKm() + "|" +
-                    vehicle.getOwnerDriverID();
+            String record =
+                    vehicle.getVehicleId() + "|" +
+                            vehicle.getVehicleType() + "|" +
+                            vehicle.getBrand() + "|" +
+                            vehicle.getModel() + "|" +
+                            vehicle.getRegistrationNumber() + "|" +
+                            vehicle.getPassengerCapacity() + "|" +
+                            vehicle.getBaseFare() + "|" +
+                            vehicle.getFarePerKm() + "|" +
+                            vehicle.getOwnerDriverID();
 
-    String fileName = "vehicle.txt";
+            String fileName = "vehicle.txt";
 
-    String recordID = String.valueOf(vehicle.getVehicleId());
+            String recordID = String.valueOf(vehicle.getVehicleId());
 
-    if (dataManager.findRecord(fileName, recordID) == null) {
+            if (dataManager.findRecord(fileName, recordID) == null) {
 
-        dataManager.addRecord(fileName, record);
+                dataManager.addRecord(fileName, record);
 
-    } else {
+            } else {
 
-        dataManager.updateRecord(fileName, recordID, record);
-    }
-}
-
-    public synchronized void setVehicleAvailability(
-        int vehicleID,
-        Driver driver,
-        boolean available)
-        throws DataStorageException {
-
-    if (driver == null) {
-        throw new IllegalArgumentException(
-                "Driver cannot be null."
-        );
-    }
-
-    Vehicle selectedVehicle = null;
-
-    // Find the selected vehicle
-    for (Vehicle vehicle : getAllVehicles()) {
-
-        if (vehicle.getVehicleId() == vehicleID) {
-            selectedVehicle = vehicle;
-            break;
+                dataManager.updateRecord(fileName, recordID, record);
+            }
         }
-    }
 
-    if (selectedVehicle == null) {
-        throw new IllegalArgumentException(
-                "Vehicle not found."
-        );
-    }
+            public synchronized void setVehicleAvailability(
+                int vehicleID,
+                Driver driver,
+                boolean available)
+                throws DataStorageException {
 
-    // Check vehicle ownership
-    if (selectedVehicle.getOwnerDriverID() != driver.getId()) {
-        throw new IllegalArgumentException(
-                "You cannot change another driver's vehicle."
-        );
-    }
+            if (driver == null) {
+                throw new IllegalArgumentException(
+                        "Driver cannot be null."
+                );
+            }
 
-    boolean oldAvailability = selectedVehicle.isAvailable();
+            Vehicle selectedVehicle = null;
 
-    // Change availability
-    selectedVehicle.setAvailable(available);
+            // Find the selected vehicle
+            for (Vehicle vehicle : getAllVehicles()) {
 
-    try {
+                if (vehicle.getVehicleId() == vehicleID) {
+                    selectedVehicle = vehicle;
+                    break;
+                }
+            }
 
-        saveVehicleRecord(selectedVehicle);
+            if (selectedVehicle == null) {
+                throw new IllegalArgumentException(
+                        "Vehicle not found."
+                );
+            }
 
-    } catch (DataStorageException e) {
+            // Check vehicle ownership
+            if (selectedVehicle.getOwnerDriverID() != driver.getId()) {
+                throw new IllegalArgumentException(
+                        "You cannot change another driver's vehicle."
+                );
+            }
 
-        // Restore previous status if file saving fails
-        selectedVehicle.setAvailable(oldAvailability);
+            boolean oldAvailability = selectedVehicle.isAvailable();
 
-        throw e;
-    }
-}
+            // Change availability
+            selectedVehicle.setAvailable(available);
 
+            try {
 
+                saveVehicleRecord(selectedVehicle);
 
+            } catch (DataStorageException e) {
 
+                // Restore previous status if file saving fails
+                selectedVehicle.setAvailable(oldAvailability);
 
-
-
-
+                throw e;
+            }
+        }
 
 
 
